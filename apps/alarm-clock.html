@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alarm Clock · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.ringing{animation:ring .4s ease-in-out infinite alternate}@keyframes ring{from{color:var(--text)}to{color:var(--danger)}}</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Alarm Clock</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Set an alarm in your browser</p>
+    <div class="big" id="clock">--:--:--</div>
+    <p class="muted" style="text-align:center" id="today"></p>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div><label for="time">Alarm time</label><input id="time" type="time" value="07:00"></div>
+      <div><label for="label">Label</label><input id="label" placeholder="Wake up" maxlength="60"></div>
+      <div><label for="sound">Sound</label>
+        <select id="sound"><option value="beep">Beep</option><option value="chime">Chime</option><option value="siren">Siren</option></select></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="setBtn">Set alarm</button>
+      <button id="testBtn" class="secondary">Test sound</button>
+    </div>
+    <div id="status" class="output" style="margin-top:14px">No alarm set.</div>
+    <div class="row" id="ringControls" style="margin-top:12px;display:none">
+      <button id="stopBtn">Stop</button>
+      <button id="snoozeBtn" class="secondary">Snooze 5 min</button>
+    </div>
+    <p class="muted">Keep this tab open — browsers can't ring alarms from closed tabs.</p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let ctx = null, alarmAt = null, ringTimer = null, alarmLabel = '';
+function audio() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) { ctx = null; }
+}
+function tone(freq, start, dur, type, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, start);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g).connect(ctx.destination); o.start(start); o.stop(start + dur + 0.02);
+  return o;
+}
+function playOnce() {
+  if (!ctx) return;
+  const t = ctx.currentTime, s = $('sound').value;
+  if (s === 'beep') [0, 0.2, 0.4, 0.6].forEach(d => tone(1000, t + d, 0.12, 'square', 0.15));
+  else if (s === 'chime') [659.25, 783.99, 1046.5].forEach((f, i) => tone(f, t + i * 0.25, 0.7, 'sine', 0.3));
+  else { const o = tone(600, t, 0.9, 'sawtooth', 0.12); o.frequency.linearRampToValueAtTime(1200, t + 0.45); o.frequency.linearRampToValueAtTime(600, t + 0.9); }
+}
+const fmtTime = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function nextOccurrence(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
+  if (d <= new Date()) d.setDate(d.getDate() + 1);
+  return d;
+}
+function updateStatus() {
+  if (ringTimer) return;
+  if (!alarmAt) { $('status').textContent = 'No alarm set.'; return; }
+  const ms = alarmAt - Date.now(), h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000);
+  $('status').textContent = '⏰ ' + (alarmLabel || 'Alarm') + ' at ' + fmtTime(alarmAt) + ' — rings in ' + (h ? h + 'h ' : '') + m + 'm ' + s + 's';
+}
+function ring() {
+  alarmAt = null; $('setBtn').textContent = 'Set alarm';
+  $('status').textContent = '🔔 ' + (alarmLabel || 'Alarm') + '!';
+  $('clock').classList.add('ringing'); $('ringControls').style.display = 'flex';
+  playOnce(); ringTimer = setInterval(playOnce, 1200);
+  setTimeout(() => { if (ringTimer) stopRing(); }, 120000);
+}
+function stopRing() { clearInterval(ringTimer); ringTimer = null; $('clock').classList.remove('ringing'); $('ringControls').style.display = 'none'; updateStatus(); }
+function tick() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString();
+  $('today').textContent = now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  if (alarmAt && now >= alarmAt) ring();
+  updateStatus();
+}
+$('setBtn').onclick = () => {
+  audio();
+  if (alarmAt) { alarmAt = null; $('setBtn').textContent = 'Set alarm'; updateStatus(); return; }
+  const d = nextOccurrence($('time').value);
+  if (!d) { $('status').textContent = 'Please enter a valid time.'; return; }
+  alarmAt = d; alarmLabel = $('label').value.trim();
+  try { localStorage.setItem('ua-alarm-clock', JSON.stringify({ time: $('time').value, label: alarmLabel, sound: $('sound').value })); } catch (e) {}
+  $('setBtn').textContent = 'Cancel alarm'; updateStatus();
+};
+$('testBtn').onclick = () => { audio(); playOnce(); };
+$('stopBtn').onclick = stopRing;
+$('snoozeBtn').onclick = () => { stopRing(); alarmAt = new Date(Date.now() + 5 * 60000); $('setBtn').textContent = 'Cancel alarm'; updateStatus(); };
+try {
+  const saved = JSON.parse(localStorage.getItem('ua-alarm-clock'));
+  if (saved) { if (saved.time) $('time').value = saved.time; $('label').value = saved.label || ''; if (saved.sound) $('sound').value = saved.sound; }
+} catch (e) {}
+tick(); setInterval(tick, 500);
+</script>
+</body>
+</html>

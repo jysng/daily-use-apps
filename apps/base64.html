@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Base64 Encoder/Decoder · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Base64 Encoder/Decoder</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Encode and decode Base64 text (UTF-8 safe)</p>
+    <div class="row">
+      <label style="margin:0"><input type="radio" name="mode" value="enc" checked> Encode</label>
+      <label style="margin:0"><input type="radio" name="mode" value="dec"> Decode</label>
+      <label style="margin:0"><input type="checkbox" id="urlsafe"> URL-safe (-_ no padding)</label>
+    </div>
+    <label for="inp">Input</label>
+    <textarea id="inp">Hello, world! Héllo wörld 👋</textarea>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted"></strong>
+      <button id="swap" class="secondary" style="flex:0 0 auto">⇅ Use output as input</button>
+      <button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <label>Output</label>
+    <div id="out" class="output"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const mode = () => document.querySelector('input[name=mode]:checked').value;
+function encode(str, urlsafe) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  let b = btoa(bin);
+  if (urlsafe) b = b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b;
+}
+function decode(b64) {
+  let s = b64.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (/[^A-Za-z0-9+/=]/.test(s)) throw new Error('Input contains characters that are not valid Base64');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+function run() {
+  const v = $('inp').value;
+  try {
+    const r = mode() === 'enc' ? encode(v, $('urlsafe').checked) : decode(v);
+    $('out').textContent = r;
+    $('status').textContent = `${v.length} → ${r.length} chars`;
+    $('status').style.color = '';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ ' + (e.name === 'TypeError' ? 'Decoded bytes are not valid UTF-8 text' : e.message);
+    $('status').style.color = 'var(--danger)';
+  }
+}
+document.querySelectorAll('input').forEach(el => el.addEventListener('input', run));
+$('inp').addEventListener('input', run);
+$('swap').onclick = () => {
+  $('inp').value = $('out').textContent;
+  document.querySelector(`input[name=mode][value=${mode() === 'enc' ? 'dec' : 'enc'}]`).checked = true;
+  run();
+};
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>
