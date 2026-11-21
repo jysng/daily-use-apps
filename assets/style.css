@@ -1,0 +1,30 @@
+:root{--bg:#0f1117;--panel:#181b24;--panel2:#20242f;--text:#e7e9ee;--muted:#9aa1b2;--accent:#6c8cff;--accent2:#4fd1c5;--danger:#ff6b6b;--border:#2a2f3c;--radius:12px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#f5f6fa;--panel:#fff;--panel2:#eef0f5;--text:#1b1e27;--muted:#5d6475;--border:#dde1ea}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.5}
+a{color:var(--accent)}
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--panel)}
+.topbar a{text-decoration:none;font-weight:600}
+.topbar h1{font-size:1.1rem;margin:0}
+main{max-width:900px;margin:24px auto;padding:0 16px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.muted{color:var(--muted)}
+label{display:block;font-size:.9rem;color:var(--muted);margin:10px 0 4px}
+input,textarea,select,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+input,textarea,select{width:100%}
+input[type=checkbox],input[type=radio],input[type=color],input[type=range]{width:auto}
+textarea{min-height:160px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
+button,.btn{cursor:pointer;background:var(--accent);color:#fff;border:none;font-weight:600;padding:9px 16px;text-decoration:none;display:inline-block;border-radius:8px}
+button.secondary,.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+button:hover{filter:brightness(1.1)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 160px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.output{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;min-height:44px}
+.big{font-size:2.4rem;font-weight:700;text-align:center}
+.stat{background:var(--panel2);border-radius:8px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.5rem}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid var(--border);text-align:left}
+canvas{max-width:100%;border-radius:8px}
+.footer{text-align:center;color:var(--muted);font-size:.85rem;padding:30px}

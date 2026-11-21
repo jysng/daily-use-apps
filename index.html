@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>100 Utility Apps</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.hero{text-align:center;padding:40px 16px 10px}.hero h1{font-size:2.2rem;margin:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+.filters button{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+.filters button.active{background:var(--accent);color:#fff}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;max-width:1200px;margin:0 auto;padding:0 16px}
+.app{display:block;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;transition:transform .1s,border-color .1s}
+.app:hover{transform:translateY(-2px);border-color:var(--accent)}
+.app .ico{font-size:1.8rem}.app h3{margin:6px 0 4px;font-size:1rem}.app p{margin:0;font-size:.85rem;color:var(--muted)}
+#search{max-width:480px;display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<div class="hero"><h1>🧰 100 Utility Apps</h1><p class="muted">Free, fast tools that run in your browser. Nothing you enter leaves your device.</p></div>
+<input id="search" type="search" placeholder="Search tools…" autofocus>
+<div class="filters" id="filters"></div>
+<div class="apps" id="apps"></div>
+<div class="footer"><span id="count"></span></div>
+<script src="assets/apps.js"></script>
+<script>
+const cats=['All',...new Set(APPS.map(a=>a.category))];let cat='All';
+const f=document.getElementById('filters'),g=document.getElementById('apps'),s=document.getElementById('search');
+cats.forEach(c=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>{cat=c;render()};f.appendChild(b)});
+function esc(t){return t.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function render(){const q=s.value.toLowerCase();
+ [...f.children].forEach(b=>b.classList.toggle('active',b.textContent===cat));
+ const list=APPS.filter(a=>(cat==='All'||a.category===cat)&&(a.name+' '+a.desc).toLowerCase().includes(q));
+ g.innerHTML=list.map(a=>`<a class="app" href="apps/${a.slug}.html"><div class="ico">${a.icon}</div><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p></a>`).join('');
+ document.getElementById('count').textContent=`Showing ${list.length} of ${APPS.length} tools`;}
+s.oninput=render;render();
+</script>
+</body>
+</html>
