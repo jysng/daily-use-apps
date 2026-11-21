@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Encoder/Decoder · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>URL Encoder/Decoder</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Percent-encode and decode URL components</p>
+    <div class="row">
+      <label style="margin:0"><input type="radio" name="mode" value="enc" checked> Encode</label>
+      <label style="margin:0"><input type="radio" name="mode" value="dec"> Decode</label>
+      <select id="kind">
+        <option value="component">Component (encodeURIComponent)</option>
+        <option value="uri">Full URI (encodeURI)</option>
+      </select>
+      <label style="margin:0"><input type="checkbox" id="plus"> Spaces as +</label>
+    </div>
+    <label for="inp">Input</label>
+    <textarea id="inp">name=Jane Doe&city=São Paulo&q=a+b/c?d#e</textarea>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted"></strong>
+      <button id="swap" class="secondary" style="flex:0 0 auto">⇅ Use output as input</button>
+      <button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <label>Output</label>
+    <div id="out" class="output"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const mode = () => document.querySelector('input[name=mode]:checked').value;
+function run() {
+  const v = $('inp').value, comp = $('kind').value === 'component', plus = $('plus').checked;
+  try {
+    let r;
+    if (mode() === 'enc') {
+      r = comp ? encodeURIComponent(v) : encodeURI(v);
+      if (plus) r = r.replace(/%20/g, '+');
+    } else {
+      const s = plus ? v.replace(/\+/g, ' ') : v;
+      r = comp ? decodeURIComponent(s) : decodeURI(s);
+    }
+    $('out').textContent = r;
+    $('status').textContent = `${v.length} → ${r.length} chars`;
+    $('status').style.color = '';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ Malformed input: ' + e.message;
+    $('status').style.color = 'var(--danger)';
+  }
+}
+document.querySelectorAll('input,select,textarea').forEach(el => el.addEventListener('input', run));
+$('swap').onclick = () => {
+  $('inp').value = $('out').textContent;
+  document.querySelector(`input[name=mode][value=${mode() === 'enc' ? 'dec' : 'enc'}]`).checked = true;
+  run();
+};
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>

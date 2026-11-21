@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Random Number Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Random Number Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Random numbers in a range, with or without repeats</p>
+    <div class="row">
+      <div><label for="min">Minimum</label><input type="number" id="min" value="1" step="1"></div>
+      <div><label for="max">Maximum</label><input type="number" id="max" value="100" step="1"></div>
+      <div><label for="count">How many</label><input type="number" id="count" value="1" min="1" max="10000" step="1"></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="unique"> No repeats</label>
+      <label><input type="checkbox" id="sort"> Sort results</label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="go">Generate</button>
+      <button class="secondary" id="copy">Copy</button>
+    </div>
+    <p class="muted" id="msg"></p>
+    <div class="big" id="single"></div>
+    <div class="output" id="out"></div>
+  </div>
+  <div class="card">
+    <h3>History</h3>
+    <div class="output" id="hist"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const hist = [];
+function rnd(n) { // unbiased integer in [0, n) using crypto
+  const lim = Math.floor(0x100000000 / n) * n, buf = new Uint32Array(1);
+  let x; do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= lim);
+  return x % n;
+}
+let lastText = '';
+function gen() {
+  const min = Number($('min').value), max = Number($('max').value), count = Number($('count').value);
+  const fail = m => { $('msg').textContent = m; $('single').textContent = ''; $('out').textContent = ''; lastText = ''; };
+  if ([$('min').value, $('max').value, $('count').value].some(v => v.trim() === '') || ![min, max, count].every(Number.isInteger)) return fail('Use whole numbers for all fields.');
+  if (min > max) return fail('Minimum must not exceed maximum.');
+  if (count < 1 || count > 10000) return fail('How many must be between 1 and 10,000.');
+  const span = max - min + 1;
+  if (span > 0x100000000) return fail('Range too large (max span 4,294,967,296).');
+  const unique = $('unique').checked;
+  if (unique && count > span) return fail(`Only ${span.toLocaleString()} distinct numbers exist in that range.`);
+  $('msg').textContent = '';
+  let res = [];
+  if (unique) {
+    const seen = new Set();
+    if (count > span / 2 && span <= 1e6) { const all = Array.from({ length: span }, (_, i) => min + i); for (let i = 0; i < count; i++) { const j = i + rnd(span - i); [all[i], all[j]] = [all[j], all[i]]; } res = all.slice(0, count); }
+    else while (res.length < count) { const v = min + rnd(span); if (!seen.has(v)) { seen.add(v); res.push(v); } }
+  } else for (let i = 0; i < count; i++) res.push(min + (span === 0x100000000 ? rnd(0x80000000) * 2 + rnd(2) : rnd(span)));
+  if ($('sort').checked) res.sort((a, b) => a - b);
+  $('single').textContent = count === 1 ? res[0].toLocaleString() : '';
+  $('out').textContent = count === 1 ? '' : res.join(', ');
+  $('out').hidden = count === 1;
+  lastText = res.join(', ');
+  hist.unshift(`[${min}–${max}] ${lastText.length > 80 ? lastText.slice(0, 80) + '…' : lastText}`);
+  hist.length = Math.min(hist.length, 10);
+  $('hist').textContent = hist.join('\n');
+}
+$('go').onclick = gen;
+$('copy').onclick = async () => {
+  if (!lastText) return;
+  try { await navigator.clipboard.writeText(lastText); $('msg').textContent = 'Copied!'; } catch { $('msg').textContent = 'Copy failed — select the text manually.'; }
+};
+['min', 'max', 'count', 'unique', 'sort'].forEach(id => $(id).addEventListener('input', gen));
+gen();
+</script>
+</body>
+</html>

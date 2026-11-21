@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Clock · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>World Clock</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Current time in cities around the world</p>
+    <div class="row">
+      <select id="zoneSelect" aria-label="Time zone"></select>
+      <button id="addBtn" style="flex:0 0 auto">Add city</button>
+      <button id="resetBtn" class="secondary" style="flex:0 0 auto">Reset list</button>
+    </div>
+    <label><input type="checkbox" id="h12"> 12-hour clock</label>
+  </div>
+  <div class="grid2" id="clocks"></div>
+</main>
+<script>
+const KEY = 'ua-world-clock';
+const CITIES = {
+  'Pacific/Honolulu': 'Honolulu', 'America/Anchorage': 'Anchorage', 'America/Los_Angeles': 'Los Angeles',
+  'America/Denver': 'Denver', 'America/Chicago': 'Chicago', 'America/New_York': 'New York',
+  'America/Toronto': 'Toronto', 'America/Mexico_City': 'Mexico City', 'America/Sao_Paulo': 'São Paulo',
+  'America/Buenos_Aires': 'Buenos Aires', 'Atlantic/Reykjavik': 'Reykjavik', 'UTC': 'UTC',
+  'Europe/London': 'London', 'Europe/Paris': 'Paris', 'Europe/Berlin': 'Berlin', 'Europe/Madrid': 'Madrid',
+  'Europe/Rome': 'Rome', 'Europe/Athens': 'Athens', 'Europe/Istanbul': 'Istanbul', 'Europe/Moscow': 'Moscow',
+  'Africa/Cairo': 'Cairo', 'Africa/Lagos': 'Lagos', 'Africa/Johannesburg': 'Johannesburg', 'Africa/Nairobi': 'Nairobi',
+  'Asia/Dubai': 'Dubai', 'Asia/Karachi': 'Karachi', 'Asia/Kolkata': 'Mumbai / Delhi', 'Asia/Dhaka': 'Dhaka',
+  'Asia/Bangkok': 'Bangkok', 'Asia/Jakarta': 'Jakarta', 'Asia/Singapore': 'Singapore', 'Asia/Hong_Kong': 'Hong Kong',
+  'Asia/Shanghai': 'Beijing / Shanghai', 'Asia/Seoul': 'Seoul', 'Asia/Tokyo': 'Tokyo', 'Australia/Perth': 'Perth',
+  'Australia/Sydney': 'Sydney', 'Pacific/Auckland': 'Auckland'
+};
+const DEFAULTS = ['America/New_York', 'Europe/London', 'Asia/Kolkata', 'Asia/Tokyo'];
+const local = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+let zones;
+try { zones = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!Array.isArray(zones)) zones = DEFAULTS.slice();
+zones = zones.filter(z => CITIES[z]);
+const h12 = document.getElementById('h12');
+try { h12.checked = localStorage.getItem(KEY + '-12h') === '1'; } catch (e) {}
+
+const sel = document.getElementById('zoneSelect');
+Object.entries(CITIES).sort((a, b) => a[1].localeCompare(b[1])).forEach(([z, n]) => sel.add(new Option(n + ' (' + z + ')', z)));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function save() { try { localStorage.setItem(KEY, JSON.stringify(zones)); } catch (e) {} }
+function offsetMin(tz, d) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(d);
+  const g = t => Number(parts.find(p => p.type === t).value);
+  return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Math.floor(d.getTime() / 60000) * 60000) / 60000);
+}
+function render() {
+  const d = new Date();
+  const localOff = offsetMin(local, d);
+  const list = [local].concat(zones.filter(z => z !== local));
+  document.getElementById('clocks').innerHTML = list.map(z => {
+    let time = '', date = '', diff = '';
+    try {
+      time = new Intl.DateTimeFormat(undefined, { timeZone: z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: h12.checked }).format(d);
+      date = new Intl.DateTimeFormat(undefined, { timeZone: z, weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+      const o = offsetMin(z, d) - localOff;
+      diff = o === 0 ? 'Same as local' : (o > 0 ? '+' : '−') + (Math.abs(o) / 60) + 'h from local';
+    } catch (e) { time = 'Unavailable'; }
+    const name = z === local ? (CITIES[z] || z) + ' (your time)' : CITIES[z];
+    const rm = z === local && !zones.includes(z) ? '' : '<button class="secondary" data-rm="' + esc(z) + '" style="float:right;padding:2px 8px">✕</button>';
+    return '<div class="card">' + rm + '<strong>' + esc(name) + '</strong><div class="big" style="font-size:2rem">' + esc(time) + '</div><div class="muted">' + esc(date) + ' · ' + esc(diff) + '</div></div>';
+  }).join('');
+}
+document.getElementById('clocks').addEventListener('click', e => {
+  const z = e.target.dataset && e.target.dataset.rm;
+  if (z) { zones = zones.filter(x => x !== z); save(); render(); }
+});
+document.getElementById('addBtn').onclick = () => { if (!zones.includes(sel.value)) { zones.push(sel.value); save(); render(); } };
+document.getElementById('resetBtn').onclick = () => { zones = DEFAULTS.slice(); save(); render(); };
+h12.onchange = () => { try { localStorage.setItem(KEY + '-12h', h12.checked ? '1' : '0'); } catch (e) {} render(); };
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>

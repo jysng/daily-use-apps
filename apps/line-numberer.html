@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Numberer · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Line Numberer</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Add or remove line numbers</p>
+    <div class="row">
+      <div><label for="mode">Action</label>
+        <select id="mode"><option value="add">Add line numbers</option><option value="remove">Remove line numbers</option></select></div>
+      <div><label for="start">Start at</label><input id="start" type="number" value="1"></div>
+      <div><label for="step">Step</label><input id="step" type="number" value="1"></div>
+      <div><label for="sep">Separator</label>
+        <select id="sep"><option value=". ">1. </option><option value=": ">1: </option><option value=") ">1) </option><option value="&#9;">1 [tab]</option><option value=" | ">1 | </option><option value=" ">1 [space]</option></select></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="pad" checked> Pad numbers to equal width</label>
+      <label><input type="checkbox" id="skip"> Skip blank lines</label>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">First line
+Second line
+
+Fourth line after a blank
+Fifth line</textarea></div>
+      <div><label for="out">Output</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted" id="info"></span>
+      <button class="secondary" id="use" style="flex:0 0 auto">Use output as input</button>
+      <button id="copy" style="flex:0 0 auto">Copy output</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function update(){
+  const lines = $('in').value.replace(/\r/g, '').split('\n');
+  const mode = $('mode').value;
+  ['start', 'step', 'sep', 'pad', 'skip'].forEach(id => $(id).disabled = mode === 'remove');
+  if (mode === 'remove') {
+    let n = 0;
+    $('out').value = lines.map(l => { const r = l.replace(/^\s*\d+\s*([.:)|\]-]\s?|\t|\s)\s*/, ''); if (r !== l) n++; return r; }).join('\n');
+    $('info').textContent = `Removed numbers from ${n} of ${lines.length} lines.`;
+    return;
+  }
+  let start = parseInt($('start').value, 10), step = parseInt($('step').value, 10);
+  if (!Number.isFinite(start)) start = 1;
+  if (!Number.isFinite(step) || step === 0) step = 1;
+  const skip = $('skip').checked, sep = $('sep').value;
+  const count = skip ? lines.filter(l => l.trim()).length : lines.length;
+  const width = $('pad').checked ? Math.max(String(start).length, String(start + step * Math.max(count - 1, 0)).length) : 0;
+  let n = start;
+  $('out').value = lines.map(l => {
+    if (skip && !l.trim()) return l;
+    const s = String(n).padStart(width, ' ') + sep + l; n += step; return s;
+  }).join('\n');
+  $('info').textContent = `Numbered ${count} lines.`;
+}
+['in', 'mode', 'start', 'step', 'sep', 'pad', 'skip'].forEach(id => $(id).addEventListener('input', update));
+$('use').onclick = () => { $('in').value = $('out').value; update(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy output', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Counter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Word Counter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Count words, characters, sentences and reading time</p>
+    <label for="txt">Your text</label>
+    <textarea id="txt">The quick brown fox jumps over the lazy dog. It was a sunny day, and the fox felt playful!
+
+Paste or type your own text here to see live statistics.</textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="secondary" id="clear">Clear</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid2" id="stats"></div>
+  </div>
+  <div class="card">
+    <label>Most common words (excluding very short words)</label>
+    <div class="output" id="top"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtTime(min){
+  const s = Math.round(min * 60);
+  if (s < 60) return s + ' sec';
+  return Math.floor(s / 60) + ' min ' + (s % 60) + ' sec';
+}
+function update(){
+  const t = $('txt').value;
+  const words = t.match(/[\p{L}\p{N}'’-]+/gu) || [];
+  const chars = [...t].length;
+  const noSpace = [...t.replace(/\s/g, '')].length;
+  const sentences = (t.match(/[^.!?]*[.!?]+(\s|$)/g) || []).length || (t.trim() ? 1 : 0);
+  const paragraphs = t.split(/\n\s*\n/).filter(p => p.trim()).length;
+  const lines = t ? t.split('\n').length : 0;
+  const stats = [
+    ['Words', words.length], ['Characters', chars], ['Characters (no spaces)', noSpace],
+    ['Sentences', sentences], ['Paragraphs', paragraphs], ['Lines', lines],
+    ['Reading time', fmtTime(words.length / 238)], ['Speaking time', fmtTime(words.length / 150)]
+  ];
+  $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b>${esc(k)}</div>`).join('');
+  const freq = {};
+  words.forEach(w => { w = w.toLowerCase(); if (w.length > 3) freq[w] = (freq[w] || 0) + 1; });
+  const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  $('top').textContent = top.length ? top.map(([w, n]) => `${w} (${n})`).join(', ') : 'No words yet.';
+}
+$('txt').addEventListener('input', update);
+$('clear').onclick = () => { $('txt').value = ''; update(); $('txt').focus(); };
+update();
+</script>
+</body>
+</html>

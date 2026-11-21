@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Formatter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>JSON Formatter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Format, validate and minify JSON</p>
+    <label for="inp">Input JSON</label>
+    <textarea id="inp">{"name":"Utility Apps","version":1.2,"tags":["json","format"],"author":{"name":"Ada","active":true},"meta":null}</textarea>
+    <div class="row" style="margin-top:10px">
+      <select id="indent">
+        <option value="2">2 spaces</option>
+        <option value="4">4 spaces</option>
+        <option value="tab">Tab</option>
+      </select>
+      <label style="margin:0"><input type="checkbox" id="sort"> Sort keys</label>
+      <button id="fmt">Format</button>
+      <button id="min" class="secondary">Minify</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted">Ready</strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <label>Output</label>
+    <div id="out" class="output"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let mode = 'format';
+function sortKeys(v) {
+  if (Array.isArray(v)) return v.map(sortKeys);
+  if (v && typeof v === 'object') {
+    const o = {};
+    Object.keys(v).sort().forEach(k => o[k] = sortKeys(v[k]));
+    return o;
+  }
+  return v;
+}
+function lineCol(text, msg) {
+  const m = /position (\d+)/.exec(msg);
+  if (!m || /line \d+/.test(msg)) return '';
+  const pos = +m[1], before = text.slice(0, pos).split('\n');
+  return ` (line ${before.length}, column ${before[before.length - 1].length + 1})`;
+}
+function run() {
+  const text = $('inp').value;
+  if (!text.trim()) { $('out').textContent = ''; $('status').textContent = 'Enter some JSON'; $('status').style.color = ''; return; }
+  try {
+    let data = JSON.parse(text);
+    if ($('sort').checked) data = sortKeys(data);
+    const ind = $('indent').value === 'tab' ? '\t' : +$('indent').value;
+    const out = mode === 'min' ? JSON.stringify(data) : JSON.stringify(data, null, ind);
+    $('out').textContent = out;
+    $('status').textContent = `✓ Valid JSON · ${out.length} chars`;
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ ' + e.message + lineCol(text, e.message);
+    $('status').style.color = 'var(--danger)';
+  }
+}
+$('fmt').onclick = () => { mode = 'format'; run(); };
+$('min').onclick = () => { mode = 'min'; run(); };
+['inp', 'indent', 'sort'].forEach(id => $(id).addEventListener('input', run));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>

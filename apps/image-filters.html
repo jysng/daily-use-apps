@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Filters · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Image Filters</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Apply brightness, blur, grayscale and more</p>
+    <label for="file">Choose an image (or drop on the preview)</label>
+    <input type="file" id="file" accept="image/*">
+    <div class="grid2" id="sliders" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px">
+      <select id="preset" style="flex:0 0 160px"><option value="">Presets…</option><option value="vintage">Vintage</option><option value="bw">Black &amp; white</option><option value="vivid">Vivid</option><option value="cool">Cool</option><option value="dream">Dreamy</option></select>
+      <button class="secondary" id="reset">Reset</button><button id="dl">Download PNG</button><button class="secondary" id="copy">Copy CSS filter</button>
+    </div>
+    <label>CSS</label><div class="output" id="css"></div>
+    <p class="muted" id="msg"></p>
+  </div>
+  <div class="card" id="drop" style="text-align:center"><canvas id="cv"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+const F = [
+  ['brightness', 0, 200, 100, '%'], ['contrast', 0, 200, 100, '%'], ['saturate', 0, 300, 100, '%'], ['grayscale', 0, 100, 0, '%'],
+  ['sepia', 0, 100, 0, '%'], ['invert', 0, 100, 0, '%'], ['hue-rotate', 0, 360, 0, 'deg'], ['blur', 0, 20, 0, 'px']
+];
+const PRESETS = {
+  vintage: { sepia: 60, contrast: 110, brightness: 105, saturate: 80 }, bw: { grayscale: 100, contrast: 120 },
+  vivid: { saturate: 180, contrast: 115 }, cool: { 'hue-rotate': 190, saturate: 120 }, dream: { blur: 2, brightness: 115, saturate: 130 }
+};
+let img = null;
+F.forEach(([n, mn, mx, def, u]) => {
+  const d = document.createElement('div');
+  d.innerHTML = `<label for="f-${n}">${n}: <span id="v-${n}">${def}${u}</span></label><input type="range" id="f-${n}" min="${mn}" max="${mx}" value="${def}" style="width:100%">`;
+  $('sliders').appendChild(d);
+  d.querySelector('input').oninput = e => { $('v-' + n).textContent = e.target.value + u; $('preset').value = ''; update(); };
+});
+function filterStr() {
+  return F.filter(([n, , , def]) => +$('f-' + n).value !== def).map(([n, , , , u]) => `${n}(${$('f-' + n).value}${u})`).join(' ') || 'none';
+}
+function update() {
+  const f = filterStr();
+  cv.style.filter = f; $('css').textContent = `filter: ${f};`;
+}
+function setImg(src) {
+  img = src; const s = Math.min(1, 1600 / Math.max(src.width, src.height));
+  cv.width = Math.round(src.width * s); cv.height = Math.round(src.height * s);
+  ctx.drawImage(src, 0, 0, cv.width, cv.height); update();
+}
+function load(file) {
+  if (!file || !file.type.startsWith('image/')) { $('msg').textContent = 'Please choose an image file.'; return; }
+  const url = URL.createObjectURL(file), i = new Image();
+  i.onload = () => { $('msg').textContent = ''; setImg(i); };
+  i.onerror = () => $('msg').textContent = 'Could not load that image.';
+  i.src = url;
+}
+// Pixel fallback for browsers without ctx.filter (blur is skipped)
+function manual(x, w, h) {
+  const v = n => +$('f-' + n).value, d = x.getImageData(0, 0, w, h), p = d.data;
+  const b = v('brightness') / 100, c = v('contrast') / 100, s = v('saturate') / 100, g = v('grayscale') / 100, se = v('sepia') / 100, inv = v('invert') / 100, hr = v('hue-rotate') * Math.PI / 180;
+  const cos = Math.cos(hr), sin = Math.sin(hr);
+  const H = [.213 + cos * .787 - sin * .213, .715 - cos * .715 - sin * .715, .072 - cos * .072 + sin * .928, .213 - cos * .213 + sin * .143, .715 + cos * .285 + sin * .140, .072 - cos * .072 - sin * .283, .213 - cos * .213 - sin * .787, .715 - cos * .715 + sin * .715, .072 + cos * .928 + sin * .072];
+  for (let i = 0; i < p.length; i += 4) {
+    let r = p[i], gg = p[i + 1], bb = p[i + 2], t;
+    r *= b; gg *= b; bb *= b;
+    r = (r - 128) * c + 128; gg = (gg - 128) * c + 128; bb = (bb - 128) * c + 128;
+    const l = .2126 * r + .7152 * gg + .0722 * bb;
+    r = l + (r - l) * s; gg = l + (gg - l) * s; bb = l + (bb - l) * s;
+    const l2 = .2126 * r + .7152 * gg + .0722 * bb;
+    r += (l2 - r) * g; gg += (l2 - gg) * g; bb += (l2 - bb) * g;
+    const sr = .393 * r + .769 * gg + .189 * bb, sg = .349 * r + .686 * gg + .168 * bb, sb = .272 * r + .534 * gg + .131 * bb;
+    r += (sr - r) * se; gg += (sg - gg) * se; bb += (sb - bb) * se;
+    if (hr) { t = [H[0] * r + H[1] * gg + H[2] * bb, H[3] * r + H[4] * gg + H[5] * bb, H[6] * r + H[7] * gg + H[8] * bb]; [r, gg, bb] = t; }
+    r += (255 - 2 * r) * inv; gg += (255 - 2 * gg) * inv; bb += (255 - 2 * bb) * inv;
+    p[i] = r; p[i + 1] = gg; p[i + 2] = bb;
+  }
+  x.putImageData(d, 0, 0);
+}
+$('dl').onclick = () => {
+  if (!img) return;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d');
+  x.filter = 'blur(1px)'; const native = x.filter === 'blur(1px)';
+  if (native) { x.filter = filterStr(); x.drawImage(cv, 0, 0); }
+  else { x.filter = 'none'; x.drawImage(cv, 0, 0); manual(x, c.width, c.height); if (+$('f-blur').value) $('msg').textContent = 'Note: this browser cannot export blur; other filters applied.'; }
+  c.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'filtered.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+};
+$('reset').onclick = () => { F.forEach(([n, , , def, u]) => { $('f-' + n).value = def; $('v-' + n).textContent = def + u; }); $('preset').value = ''; update(); };
+$('preset').onchange = () => {
+  const p = PRESETS[$('preset').value]; if (!p) return; const v = $('preset').value;
+  $('reset').click(); $('preset').value = v;
+  for (const k in p) { $('f-' + k).value = p[k]; $('v-' + k).textContent = p[k] + F.find(f => f[0] === k)[4]; } update();
+};
+$('copy').onclick = () => {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText($('css').textContent).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+};
+$('file').onchange = e => load(e.target.files[0]);
+const d = $('drop');
+d.ondragover = e => { e.preventDefault(); d.style.outline = '2px dashed var(--accent)'; };
+d.ondragleave = () => d.style.outline = '';
+d.ondrop = e => { e.preventDefault(); d.style.outline = ''; load(e.dataTransfer.files[0]); };
+(function demo() {
+  const c = document.createElement('canvas'); c.width = 800; c.height = 500; const x = c.getContext('2d');
+  const sky = x.createLinearGradient(0, 0, 0, 300); sky.addColorStop(0, '#3a7bd5'); sky.addColorStop(1, '#a8e0ff'); x.fillStyle = sky; x.fillRect(0, 0, 800, 500);
+  x.fillStyle = '#ffdd57'; x.beginPath(); x.arc(620, 110, 60, 0, 7); x.fill();
+  x.fillStyle = '#2f7d32'; x.beginPath(); x.moveTo(0, 320); x.quadraticCurveTo(200, 220, 420, 320); x.quadraticCurveTo(620, 240, 800, 310); x.lineTo(800, 500); x.lineTo(0, 500); x.fill();
+  ['#e63946', '#f4a261', '#9b5de5', '#00bbf9'].forEach((col, i) => { x.fillStyle = col; x.beginPath(); x.arc(120 + i * 170, 420, 35, 0, 7); x.fill(); });
+  setImg(c);
+})();
+</script>
+</body>
+</html>

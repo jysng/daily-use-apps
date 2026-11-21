@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Blindness Simulator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Color Blindness Simulator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">See images as people with color blindness do</p>
+    <label for="file">Choose an image (or drop on the previews)</label>
+    <input type="file" id="file" accept="image/*">
+    <div class="row">
+      <div><label for="mode">Simulation</label><select id="mode">
+        <option value="all">Compare all types</option>
+        <option value="protanopia">Protanopia (no red cones, ~1% of men)</option>
+        <option value="deuteranopia">Deuteranopia (no green cones, ~1% of men)</option>
+        <option value="tritanopia">Tritanopia (no blue cones, rare)</option>
+        <option value="achromatopsia">Achromatopsia (total color blindness)</option>
+      </select></div>
+      <div><label for="sev">Severity: <span id="sv">100</span>%</label><input type="range" id="sev" min="0" max="100" value="100" style="width:100%"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="dl">Download simulated PNG</button><span class="muted" id="msg"></span></div>
+  </div>
+  <div class="grid2" id="drop"></div>
+  <p class="muted">Simulation uses the Machado et al. (2009) matrices for dichromacy, applied in linear RGB; achromatopsia uses Rec. 709 luminance.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const M = {
+  protanopia: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+  deuteranopia: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
+  tritanopia: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900],
+  achromatopsia: [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722]
+};
+const NAMES = { original: 'Original', protanopia: 'Protanopia', deuteranopia: 'Deuteranopia', tritanopia: 'Tritanopia', achromatopsia: 'Achromatopsia' };
+const toLin = new Float32Array(256), toS = new Uint8ClampedArray(4096);
+for (let i = 0; i < 256; i++) { const c = i / 255; toLin[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+for (let i = 0; i < 4096; i++) { const c = i / 4095; toS[i] = Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
+const enc = v => toS[Math.max(0, Math.min(4095, Math.round(v * 4095)))];
+let src = null; const canvases = {};
+function simulate(imgData, type, sev) {
+  const out = new ImageData(new Uint8ClampedArray(imgData.data), imgData.width, imgData.height);
+  if (type === 'original') return out;
+  const m = M[type], s = sev, k = 1 - sev;
+  const a = m.map((v, i) => v * s + ((i % 4 === 0) ? k : 0)); // blend with identity
+  const p = out.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const r = toLin[p[i]], g = toLin[p[i + 1]], b = toLin[p[i + 2]];
+    p[i] = enc(a[0] * r + a[1] * g + a[2] * b); p[i + 1] = enc(a[3] * r + a[4] * g + a[5] * b); p[i + 2] = enc(a[6] * r + a[7] * g + a[8] * b);
+  }
+  return out;
+}
+function render() {
+  $('sv').textContent = $('sev').value;
+  if (!src) return;
+  const mode = $('mode').value, types = mode === 'all' ? ['original', 'protanopia', 'deuteranopia', 'tritanopia', 'achromatopsia'] : ['original', mode];
+  const grid = $('drop'); grid.innerHTML = '';
+  types.forEach(t => {
+    const card = document.createElement('div'); card.className = 'card'; card.style.textAlign = 'center';
+    const h = document.createElement('b'); h.textContent = NAMES[t];
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.style.marginTop = '8px';
+    c.getContext('2d').putImageData(simulate(src, t, $('sev').value / 100), 0, 0);
+    card.append(h, document.createElement('br'), c); grid.appendChild(card); canvases[t] = c;
+  });
+}
+function setSource(image) {
+  const s = Math.min(1, 900 / Math.max(image.width, image.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(image.width * s)); c.height = Math.max(1, Math.round(image.height * s));
+  const x = c.getContext('2d'); x.drawImage(image, 0, 0, c.width, c.height);
+  try { src = x.getImageData(0, 0, c.width, c.height); } catch (e) { $('msg').textContent = 'Cannot read pixels from this image.'; return; }
+  render();
+}
+function load(file) {
+  if (!file || !file.type.startsWith('image/')) { $('msg').textContent = 'Please choose an image file.'; return; }
+  const url = URL.createObjectURL(file), i = new Image();
+  i.onload = () => { $('msg').textContent = ''; setSource(i); URL.revokeObjectURL(url); };
+  i.onerror = () => $('msg').textContent = 'Could not load that image.';
+  i.src = url;
+}
+$('file').onchange = e => load(e.target.files[0]);
+const d = $('drop');
+d.ondragover = e => { e.preventDefault(); d.style.outline = '2px dashed var(--accent)'; };
+d.ondragleave = () => d.style.outline = '';
+d.ondrop = e => { e.preventDefault(); d.style.outline = ''; load(e.dataTransfer.files[0]); };
+$('mode').onchange = render; $('sev').oninput = render;
+$('dl').onclick = () => {
+  const mode = $('mode').value; if (!src) return;
+  if (mode === 'all') { $('msg').textContent = 'Pick a single simulation type to download.'; return; }
+  canvases[mode].toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${mode}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+};
+(function demo() {
+  const c = document.createElement('canvas'); c.width = 480; c.height = 300; const x = c.getContext('2d');
+  const hues = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'];
+  hues.forEach((col, i) => { x.fillStyle = col; x.fillRect(i * 80, 0, 80, 110); });
+  const g = x.createLinearGradient(0, 0, 480, 0); for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, `hsl(${i * 30},90%,50%)`);
+  x.fillStyle = g; x.fillRect(0, 110, 480, 50);
+  x.fillStyle = '#7cb342'; x.fillRect(0, 160, 480, 140);
+  for (let i = 0; i < 260; i++) { const px = 240 + (Math.random() - .5) * 220, py = 230 + (Math.random() - .5) * 120;
+    const inNum = Math.abs(px - 240) < 40 && Math.abs(py - 230) < 50 && !(Math.abs(px - 240) < 15 && Math.abs(py - 230) < 35);
+    x.fillStyle = inNum ? '#e57373' : (i % 2 ? '#9ccc65' : '#8bc34a'); x.beginPath(); x.arc(px, py, 6 + Math.random() * 5, 0, 7); x.fill(); }
+  x.fillStyle = '#fff'; x.font = 'bold 16px system-ui'; x.fillText('Red vs green test', 10, 185);
+  setSource(c);
+})();
+</script>
+</body>
+</html>

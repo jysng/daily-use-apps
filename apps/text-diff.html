@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Diff · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.diff div{padding:1px 6px;border-radius:4px}
+.diff .add{background:rgba(79,209,197,.22)}
+.diff .del{background:rgba(255,107,107,.22)}
+.diff .same{opacity:.75}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Text Diff</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Compare two texts line by line</p>
+    <div class="grid2">
+      <div><label for="a">Original</label><textarea id="a">apples
+bananas
+cherries
+dates
+elderberries</textarea></div>
+      <div><label for="b">Changed</label><textarea id="b">apples
+blueberries
+cherries
+dates
+figs
+elderberries</textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label><input type="checkbox" id="ws"> Ignore leading/trailing whitespace</label>
+      <label><input type="checkbox" id="ci"> Ignore case</label>
+      <button class="secondary" id="swap">Swap</button>
+      <button class="secondary" id="copy">Copy diff</button>
+    </div>
+  </div>
+  <div class="card">
+    <p id="summary" class="muted"></p>
+    <div class="output diff" id="out"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let unified = '';
+function diff(){
+  const A = $('a').value.split('\n'), B = $('b').value.split('\n');
+  const norm = s => { if ($('ws').checked) s = s.trim(); if ($('ci').checked) s = s.toLowerCase(); return s; };
+  const a = A.map(norm), b = B.map(norm);
+  const n = a.length, m = b.length;
+  if (n * m > 4e6) { $('out').textContent = 'Texts are too large to compare (max ~2000×2000 lines).'; return; }
+  const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { ops.push([' ', B[j]]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) ops.push(['-', A[i++]]);
+    else ops.push(['+', B[j++]]);
+  }
+  while (i < n) ops.push(['-', A[i++]]);
+  while (j < m) ops.push(['+', B[j++]]);
+  const adds = ops.filter(o => o[0] === '+').length, dels = ops.filter(o => o[0] === '-').length;
+  $('summary').textContent = adds || dels ? `${adds} line(s) added, ${dels} line(s) removed, ${ops.length - adds - dels} unchanged.` : 'The texts are identical.';
+  const cls = { ' ': 'same', '+': 'add', '-': 'del' };
+  $('out').innerHTML = ops.map(([t, s]) => `<div class="${cls[t]}">${t} ${esc(s) || '&nbsp;'}</div>`).join('');
+  unified = ops.map(([t, s]) => t + ' ' + s).join('\n');
+}
+['a', 'b', 'ws', 'ci'].forEach(id => $(id).addEventListener('input', diff));
+$('swap').onclick = () => { const t = $('a').value; $('a').value = $('b').value; $('b').value = t; diff(); };
+$('copy').onclick = () => navigator.clipboard.writeText(unified).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy diff', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+diff();
+</script>
+</body>
+</html>

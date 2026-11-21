@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Text · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Reverse Text</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Reverse characters, words or lines</p>
+    <label for="mode">Mode</label>
+    <select id="mode">
+      <option value="chars">Reverse all characters</option>
+      <option value="words">Reverse word order</option>
+      <option value="eachword">Reverse each word (keep order)</option>
+      <option value="lines">Reverse line order</option>
+      <option value="eachline">Reverse characters on each line</option>
+      <option value="flip">Upside-down text</option>
+    </select>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">Hello, world! 👋
+The quick brown fox
+jumps over the lazy dog</textarea></div>
+      <div><label for="out">Output</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" style="flex:0 0 auto">Copy output</button>
+      <button class="secondary" id="use" style="flex:0 0 auto">Use output as input</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// Split into grapheme clusters when supported so emoji and accents survive reversal
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const chars = s => seg ? Array.from(seg.segment(s), x => x.segment) : Array.from(s);
+const rev = s => chars(s).reverse().join('');
+const FLIP_FROM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'"()[]{}<>_&;';
+const FLIP_TO = 'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀ᗺƆᗡƎℲ⅁HIſꓘ˥WNOԀῸᴚS⊥∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86˙\'¡¿,„)(][}{><‾⅋؛';
+const flipMap = {}; [...FLIP_FROM].forEach((c, i) => flipMap[c] = [...FLIP_TO][i]);
+const modes = {
+  chars: rev,
+  words: s => s.split('\n').map(l => l.split(/(\s+)/).reverse().join('')).join('\n'),
+  eachword: s => s.replace(/\S+/g, rev),
+  lines: s => s.split('\n').reverse().join('\n'),
+  eachline: s => s.split('\n').map(rev).join('\n'),
+  flip: s => s.split('\n').reverse().map(l => chars(l).reverse().map(c => flipMap[c] || c).join('')).join('\n')
+};
+function update(){
+  try { $('out').value = modes[$('mode').value]($('in').value); }
+  catch (e) { $('out').value = 'Could not process text: ' + e.message; }
+}
+['in', 'mode'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy output', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+$('use').onclick = () => { $('in').value = $('out').value; update(); };
+update();
+</script>
+</body>
+</html>

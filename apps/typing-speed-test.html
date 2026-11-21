@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typing Speed Test · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+#text{font-size:1.25rem;line-height:1.8;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:normal}
+#text .ok{color:var(--accent2)}#text .bad{color:var(--danger);text-decoration:underline}#text .cur{border-left:2px solid var(--accent);margin-left:-2px}
+#input{font-size:1.1rem;min-height:90px}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Typing Speed Test</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Measure your words per minute</p>
+    <div class="row">
+      <div><label for="dur">Duration</label>
+        <select id="dur"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></div>
+      <button class="secondary" id="restart" style="flex:0 0 auto;align-self:flex-end">New text / Restart</button>
+    </div>
+    <div class="grid2" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+      <div class="stat"><b id="time">60</b>Seconds left</div>
+      <div class="stat"><b id="wpm">0</b>WPM</div>
+      <div class="stat"><b id="acc">100%</b>Accuracy</div>
+      <div class="stat"><b id="best">–</b>Best WPM</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="output" id="text"></div>
+    <textarea id="input" style="margin-top:12px" placeholder="Start typing here — the timer begins on your first keystroke." spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    <div class="output" id="result" style="margin-top:12px;display:none"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-typing-speed-test';
+const SENTENCES = [
+  'The quick brown fox jumps over the lazy dog.', 'Practice makes progress, not perfection.',
+  'A journey of a thousand miles begins with a single step.', 'Typing quickly is useful, but typing accurately matters more.',
+  'Coffee in the morning helps many people start their day.', 'The library was quiet except for the sound of turning pages.',
+  'Small daily habits can lead to remarkable long term results.', 'She packed a map, a flashlight and some snacks for the hike.',
+  'Good software is simple to use and hard to break.', 'Rain tapped gently on the window while the kettle began to whistle.',
+  'Every expert was once a beginner who refused to give up.', 'The museum opens at nine and closes at five on weekdays.',
+  'Bright stars filled the sky above the silent mountain lake.', 'Keep your wrists relaxed and let your fingers do the work.'
+];
+let target = '', started = 0, timer = null, done = false, keystrokes = 0, errors = 0;
+const esc = c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c);
+function best() { try { return Number(localStorage.getItem(KEY + '-best')) || 0; } catch (e) { return 0; } }
+function newText() {
+  const s = SENTENCES.slice();
+  for (let i = s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+  target = s.join(' ');
+}
+function duration() { return Number($('dur').value) || 60; }
+function stats() {
+  const typed = $('input').value, mins = Math.max((Date.now() - started) / 60000, 1 / 600);
+  let correct = 0;
+  for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) correct++;
+  return { wpm: started ? Math.round(correct / 5 / mins) : 0, acc: keystrokes ? Math.max(0, Math.round((keystrokes - errors) / keystrokes * 100)) : 100, correct, typed: typed.length };
+}
+function renderText() {
+  const typed = $('input').value;
+  let html = '';
+  const end = Math.min(target.length, Math.max(typed.length + 200, 300));
+  for (let i = 0; i < end; i++) {
+    const c = target[i];
+    const cls = i < typed.length ? (typed[i] === c ? 'ok' : 'bad') : i === typed.length ? 'cur' : '';
+    html += cls ? '<span class="' + cls + '">' + esc(c) + '</span>' : esc(c);
+  }
+  $('text').innerHTML = html;
+}
+function update() {
+  const left = started ? Math.max(0, duration() - (Date.now() - started) / 1000) : duration();
+  $('time').textContent = Math.ceil(left);
+  const s = stats();
+  $('wpm').textContent = s.wpm; $('acc').textContent = s.acc + '%';
+  if (started && left <= 0) finish();
+}
+function finish() {
+  if (done) return;
+  done = true; clearInterval(timer); $('input').disabled = true;
+  const s = stats(), b = best();
+  if (s.wpm > b) { try { localStorage.setItem(KEY + '-best', s.wpm); } catch (e) {} }
+  $('best').textContent = Math.max(b, s.wpm) || '–';
+  $('result').style.display = 'block';
+  $('result').textContent = 'Done! ' + s.wpm + ' WPM at ' + s.acc + '% accuracy (' + s.correct + ' correct characters in ' + duration() + 's).' + (s.wpm > b && s.wpm ? '\nNew personal best! 🎉' : '') + '\nPress "New text / Restart" to try again.';
+}
+function reset() {
+  clearInterval(timer); timer = null; started = 0; done = false; keystrokes = 0; errors = 0;
+  newText(); $('input').value = ''; $('input').disabled = false; $('result').style.display = 'none';
+  $('best').textContent = best() || '–';
+  renderText(); update(); $('input').focus();
+}
+$('input').addEventListener('input', e => {
+  if (done) return;
+  if (!started) { started = Date.now(); timer = setInterval(update, 200); }
+  const v = $('input').value;
+  if (e.inputType && e.inputType.startsWith('insert')) {
+    keystrokes++;
+    if (v[v.length - 1] !== target[v.length - 1]) errors++;
+  }
+  if (v.length >= target.length) { target += ' ' + SENTENCES[Math.floor(Math.random() * SENTENCES.length)]; }
+  renderText(); update();
+});
+$('input').addEventListener('paste', e => e.preventDefault());
+$('restart').onclick = reset;
+$('dur').onchange = reset;
+reset();
+</script>
+</body>
+</html>

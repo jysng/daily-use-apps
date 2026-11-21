@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Color Extractor · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Image Color Extractor</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Pull dominant colors from an image</p>
+    <div class="row">
+      <div><label for="file">Choose an image (or drop on the preview)</label><input type="file" id="file" accept="image/*"></div>
+      <div style="flex:0 0 160px"><label for="n">Colors: <span id="nv">6</span></label><input type="range" id="n" min="2" max="12" value="6" style="width:100%"></div>
+    </div>
+    <p class="muted" id="msg">Click on the image to pick an exact pixel color.</p>
+  </div>
+  <div class="grid2">
+    <div class="card" id="drop" style="text-align:center"><canvas id="cv" style="cursor:crosshair"></canvas></div>
+    <div class="card">
+      <div id="sw"></div>
+      <label>CSS variables</label><div class="output" id="css"></div>
+      <div class="row" style="margin-top:10px"><button id="copy">Copy CSS</button></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
+const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+function note(t) { $('msg').textContent = t; }
+function setImage(src) {
+  const scale = Math.min(1, 480 / Math.max(src.width, src.height));
+  cv.width = Math.max(1, Math.round(src.width * scale)); cv.height = Math.max(1, Math.round(src.height * scale));
+  ctx.drawImage(src, 0, 0, cv.width, cv.height); extract();
+}
+function extract() {
+  let data; try { data = ctx.getImageData(0, 0, cv.width, cv.height).data; } catch (e) { note('Cannot read pixels from this image.'); return; }
+  const px = [], step = Math.max(1, Math.floor(data.length / 4 / 8000));
+  for (let i = 0; i < data.length; i += 4 * step) if (data[i + 3] > 125) px.push([data[i], data[i + 1], data[i + 2]]);
+  if (!px.length) { note('Image has no opaque pixels.'); return; }
+  const k = Math.min(+$('n').value, px.length);
+  // k-means with deterministic spread initialisation
+  let cent = Array.from({ length: k }, (_, i) => px[Math.floor((i + 0.5) * px.length / k)].slice()), assign = new Array(px.length);
+  for (let it = 0; it < 12; it++) {
+    const sum = cent.map(() => [0, 0, 0, 0]);
+    px.forEach((p, i) => {
+      let best = 0, bd = Infinity;
+      cent.forEach((c, j) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; best = j; } });
+      assign[i] = best; const s = sum[best]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++;
+    });
+    cent = sum.map((s, j) => s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : cent[j]);
+    cent.counts = sum.map(s => s[3]);
+  }
+  const res = cent.map((c, j) => ({ c: hex(c), n: cent.counts[j] })).filter(r => r.n).sort((a, b) => b.n - a.n);
+  const sw = $('sw'); sw.innerHTML = '';
+  res.forEach(r => {
+    const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'margin-bottom:6px;cursor:pointer';
+    const chip = document.createElement('div'); chip.style.cssText = `flex:0 0 48px;height:36px;border-radius:6px;border:1px solid var(--border);background:${r.c}`;
+    const t = document.createElement('span'); t.style.fontFamily = 'ui-monospace,monospace'; t.textContent = r.c.toUpperCase();
+    const p = document.createElement('span'); p.className = 'muted'; p.textContent = (100 * r.n / px.length).toFixed(1) + '%';
+    row.append(chip, t, p); row.title = 'Click to copy'; row.onclick = () => copy(r.c.toUpperCase());
+    sw.appendChild(row);
+  });
+  $('css').textContent = ':root {\n' + res.map((r, i) => `  --extracted-${i + 1}: ${r.c};`).join('\n') + '\n}';
+}
+function copy(t) {
+  if (!navigator.clipboard) { note('Clipboard unavailable'); return; }
+  navigator.clipboard.writeText(t).then(() => note('Copied ' + (t.length < 10 ? t : 'CSS')), () => note('Copy failed'));
+}
+function load(file) {
+  if (!file || !file.type.startsWith('image/')) { note('Please choose an image file.'); return; }
+  const url = URL.createObjectURL(file), i = new Image();
+  i.onload = () => { setImage(i); URL.revokeObjectURL(url); note('Click on the image to pick an exact pixel color.'); };
+  i.onerror = () => note('Could not load that image.');
+  i.src = url;
+}
+cv.onclick = e => {
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) * cv.width / r.width), y = Math.floor((e.clientY - r.top) * cv.height / r.height);
+  try { const d = ctx.getImageData(x, y, 1, 1).data; copy(hex([d[0], d[1], d[2]]).toUpperCase()); } catch (err) { note('Could not read pixel.'); }
+};
+$('file').onchange = e => load(e.target.files[0]);
+const d = $('drop');
+d.ondragover = e => { e.preventDefault(); d.style.outline = '2px dashed var(--accent)'; };
+d.ondragleave = () => d.style.outline = '';
+d.ondrop = e => { e.preventDefault(); d.style.outline = ''; load(e.dataTransfer.files[0]); };
+$('n').oninput = () => { $('nv').textContent = $('n').value; extract(); };
+$('copy').onclick = () => copy($('css').textContent);
+(function demo() {
+  const c = document.createElement('canvas'); c.width = 480; c.height = 320; const x = c.getContext('2d');
+  const sky = x.createLinearGradient(0, 0, 0, 200); sky.addColorStop(0, '#ff9a5a'); sky.addColorStop(1, '#ffd38a');
+  x.fillStyle = sky; x.fillRect(0, 0, 480, 320);
+  x.fillStyle = '#fff3b0'; x.beginPath(); x.arc(340, 150, 50, 0, 7); x.fill();
+  x.fillStyle = '#5b3a6b'; x.beginPath(); x.moveTo(0, 220); x.lineTo(120, 120); x.lineTo(240, 220); x.lineTo(360, 140); x.lineTo(480, 220); x.lineTo(480, 320); x.lineTo(0, 320); x.fill();
+  x.fillStyle = '#1f4e5f'; x.fillRect(0, 250, 480, 70);
+  setImage(c);
+})();
+</script>
+</body>
+</html>

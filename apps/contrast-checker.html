@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrast Checker · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Contrast Checker</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">WCAG color contrast ratio checker</p>
+    <div class="row">
+      <div><label for="fgT">Text color</label><div class="row"><input type="color" id="fg" value="#1b1e27" style="flex:0 0 50px"><input id="fgT" value="#1b1e27"></div></div>
+      <div><label for="bgT">Background color</label><div class="row"><input type="color" id="bg" value="#ffd166" style="flex:0 0 50px"><input id="bgT" value="#ffd166"></div></div>
+      <div style="flex:0 0 auto"><label>&nbsp;</label><button class="secondary" id="swap">⇄ Swap</button></div>
+    </div>
+    <div id="preview" style="margin:16px 0;padding:24px;border-radius:12px;border:1px solid var(--border)">
+      <div style="font-size:28px;font-weight:700">Large heading text</div>
+      <div style="font-size:16px">Normal body text — the quick brown fox jumps over the lazy dog.</div>
+    </div>
+    <div class="big" id="ratio">–</div>
+    <p class="muted" id="err" style="text-align:center"></p>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="stat"><span class="muted">AA normal (4.5)</span><b id="aaN"></b></div>
+      <div class="stat"><span class="muted">AA large (3)</span><b id="aaL"></b></div>
+      <div class="stat"><span class="muted">AAA normal (7)</span><b id="aaaN"></b></div>
+      <div class="stat"><span class="muted">AAA large (4.5)</span><b id="aaaL"></b></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function parse(s) {
+  s = String(s).trim();
+  let m = /^#?([0-9a-f]{3})$/i.exec(s);
+  if (m) s = '#' + m[1].split('').map(c => c + c).join('');
+  m = /^#?([0-9a-f]{6})$/i.exec(s);
+  if (m) { const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+  if (m) { const a = [+m[1], +m[2], +m[3]]; if (a.every(v => v <= 255)) return a; }
+  return null;
+}
+const toHex = a => '#' + a.map(v => v.toString(16).padStart(2, '0')).join('');
+function lum([r, g, b]) {
+  const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function update() {
+  const f = parse($('fgT').value), b = parse($('bgT').value);
+  if (!f || !b) { $('err').textContent = 'Enter colors as #hex or rgb(r, g, b).'; $('ratio').textContent = '–'; return; }
+  $('err').textContent = '';
+  $('fg').value = toHex(f); $('bg').value = toHex(b);
+  const L1 = lum(f), L2 = lum(b), r = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+  $('ratio').textContent = r.toFixed(2) + ' : 1';
+  $('preview').style.color = toHex(f); $('preview').style.background = toHex(b);
+  const set = (id, ok) => { $(id).textContent = ok ? '✅ Pass' : '❌ Fail'; $(id).style.color = ok ? 'var(--accent2)' : 'var(--danger)'; };
+  set('aaN', r >= 4.5); set('aaL', r >= 3); set('aaaN', r >= 7); set('aaaL', r >= 4.5);
+}
+$('fg').oninput = () => { $('fgT').value = $('fg').value; update(); };
+$('bg').oninput = () => { $('bgT').value = $('bg').value; update(); };
+$('fgT').oninput = update; $('bgT').oninput = update;
+$('swap').onclick = () => { const t = $('fgT').value; $('fgT').value = $('bgT').value; $('bgT').value = t; update(); };
+update();
+</script>
+</body>
+</html>

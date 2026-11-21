@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Temperature Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Celsius, Fahrenheit and Kelvin</p>
+    <p class="muted">Type in any field — the others update instantly.</p>
+    <div class="grid2">
+      <div class="stat"><label for="c">Celsius (°C)</label><input type="number" id="c" step="any" value="20"></div>
+      <div class="stat"><label for="f">Fahrenheit (°F)</label><input type="number" id="f" step="any"></div>
+      <div class="stat"><label for="k">Kelvin (K)</label><input type="number" id="k" step="any"></div>
+      <div class="stat"><label for="r">Rankine (°R)</label><input type="number" id="r" step="any"></div>
+    </div>
+    <p id="msg" style="text-align:center;margin-top:14px;font-weight:600"></p>
+  </div>
+  <div class="card">
+    <h3>Reference points</h3>
+    <table>
+      <thead><tr><th></th><th>°C</th><th>°F</th><th>K</th></tr></thead>
+      <tbody id="ref"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const toC = { c: v => v, f: v => (v - 32) * 5 / 9, k: v => v - 273.15, r: v => (v - 491.67) * 5 / 9 };
+const fromC = { c: v => v, f: v => v * 9 / 5 + 32, k: v => v + 273.15, r: v => (v + 273.15) * 9 / 5 };
+const round = v => Math.round(v * 1e4) / 1e4;
+function describe(c) {
+  if (c < -273.15 + 1e-9) return null;
+  if (c < 0) return '🧊 Below freezing';
+  if (c < 10) return '🥶 Cold';
+  if (c < 20) return '🌤 Cool';
+  if (c < 27) return '😊 Comfortable';
+  if (c < 35) return '☀️ Warm';
+  if (c < 100) return '🔥 Hot';
+  return '♨️ At or above water\'s boiling point';
+}
+function update(src) {
+  const raw = $(src).value.trim(), v = Number(raw);
+  const others = Object.keys(toC).filter(k => k !== src);
+  if (raw === '' || !isFinite(v)) { others.forEach(k => $(k).value = ''); $('msg').textContent = raw === '' ? '' : 'Enter a valid number.'; return; }
+  const c = toC[src](v);
+  others.forEach(k => $(k).value = round(fromC[k](c)));
+  const d = describe(c);
+  $('msg').textContent = d || '⚠ Below absolute zero (−273.15 °C) — physically impossible.';
+  $('msg').style.color = d ? 'var(--text)' : 'var(--danger)';
+}
+Object.keys(toC).forEach(k => $(k).addEventListener('input', () => update(k)));
+const REF = [['Absolute zero', -273.15], ['Water freezes', 0], ['Room temperature', 20], ['Body temperature', 37], ['Water boils', 100]];
+$('ref').innerHTML = REF.map(([n, c]) => `<tr><td>${n}</td><td>${c.toLocaleString()}</td><td>${round(fromC.f(c)).toLocaleString()}</td><td>${round(fromC.k(c)).toLocaleString()}</td></tr>`).join('');
+update('c');
+</script>
+</body>
+</html>

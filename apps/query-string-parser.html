@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Query String Parser · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Query String Parser</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Parse and build URL query strings</p>
+    <label for="url">URL or query string</label>
+    <input id="url" value="https://example.com/search?q=hello%20world&amp;lang=en&amp;tag=js&amp;tag=css&amp;page=2#results">
+    <p id="status" class="muted"></p>
+  </div>
+  <div class="card">
+    <div class="row"><strong>Parameters</strong>
+      <button id="add" class="secondary" style="flex:0 0 auto">+ Add parameter</button>
+      <button id="copyJson" class="secondary" style="flex:0 0 auto">Copy as JSON</button></div>
+    <p class="muted" style="font-size:.85rem">Edit keys and values below to rebuild the URL.</p>
+    <div id="params"></div>
+  </div>
+  <div class="card">
+    <div class="row"><strong>Rebuilt URL</strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <div id="out" class="output" style="margin-top:8px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let base = '', hash = '', pairs = [];
+function parse() {
+  const raw = $('url').value.trim();
+  base = ''; hash = ''; pairs = [];
+  try {
+    let qs = raw;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+      const u = new URL(raw);
+      base = u.origin + u.pathname; hash = u.hash; qs = u.search;
+    } else {
+      const hi = qs.indexOf('#'); if (hi >= 0) { hash = qs.slice(hi); qs = qs.slice(0, hi); }
+      const qi = qs.indexOf('?'); if (qi >= 0) { base = qs.slice(0, qi); qs = qs.slice(qi); }
+      else if (!qs.includes('=') && !qs.includes('&')) { base = qs; qs = ''; }
+    }
+    pairs = [...new URLSearchParams(qs)];
+    $('status').textContent = `✓ ${pairs.length} parameter${pairs.length === 1 ? '' : 's'}` + (base ? ` · base: ${base}` : '');
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('status').textContent = '✗ Could not parse URL: ' + e.message; $('status').style.color = 'var(--danger)';
+  }
+  renderParams(); build();
+}
+function renderParams() {
+  $('params').innerHTML = pairs.length ? pairs.map(([k, v], i) => `<div class="row" style="margin-bottom:6px">
+    <input data-i="${i}" data-f="0" value="${esc(k)}" placeholder="key">
+    <input data-i="${i}" data-f="1" value="${esc(v)}" placeholder="value" style="flex:2 1 200px">
+    <button class="secondary" data-del="${i}" style="flex:0 0 auto" title="Remove">✕</button></div>`).join('')
+    : '<p class="muted">No parameters.</p>';
+}
+function build() {
+  const sp = new URLSearchParams();
+  pairs.forEach(([k, v]) => { if (k !== '') sp.append(k, v); });
+  const q = sp.toString();
+  $('out').textContent = base + (q ? '?' + q : '') + hash;
+}
+$('params').addEventListener('input', e => {
+  const t = e.target; if (t.dataset.i === undefined) return;
+  pairs[+t.dataset.i][+t.dataset.f] = t.value; build();
+});
+$('params').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  pairs.splice(+b.dataset.del, 1); renderParams(); build();
+});
+$('add').onclick = () => { pairs.push(['', '']); renderParams(); build(); };
+$('url').addEventListener('input', parse);
+function copy(btn, text, label) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = label, 1200);
+  }).catch(() => alert('Copy failed'));
+}
+$('copy').onclick = function () { copy(this, $('out').textContent, 'Copy'); };
+$('copyJson').onclick = function () {
+  const obj = {};
+  pairs.forEach(([k, v]) => { if (k in obj) obj[k] = [].concat(obj[k], v); else obj[k] = v; });
+  copy(this, JSON.stringify(obj, null, 2), 'Copy as JSON');
+};
+parse();
+</script>
+</body>
+</html>

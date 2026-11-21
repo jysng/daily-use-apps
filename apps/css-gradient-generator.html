@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSS Gradient Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>CSS Gradient Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Build linear and radial gradients</p>
+    <div id="preview" style="height:200px;border-radius:12px;border:1px solid var(--border);margin-bottom:12px"></div>
+    <div class="row">
+      <div><label for="type">Type</label><select id="type"><option value="linear">Linear</option><option value="radial">Radial</option><option value="conic">Conic</option></select></div>
+      <div id="angleBox"><label for="angle">Angle: <span id="angleVal">90</span>°</label><input type="range" id="angle" min="0" max="360" value="90"></div>
+      <div id="shapeBox" style="display:none"><label for="shape">Shape</label><select id="shape"><option>circle</option><option>ellipse</option></select></div>
+    </div>
+    <label>Color stops</label>
+    <div id="stops"></div>
+    <div class="row" style="margin-top:8px"><button class="secondary" id="add">+ Add stop</button><button class="secondary" id="rand">🎲 Random</button></div>
+    <label>CSS</label>
+    <div class="output" id="css"></div>
+    <div class="row" style="margin-top:10px"><button id="copy">Copy CSS</button><span class="muted" id="msg"></span></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let stops = [{ c: '#6c8cff', p: 0 }, { c: '#4fd1c5', p: 100 }];
+function renderStops() {
+  const box = $('stops'); box.innerHTML = '';
+  stops.forEach((s, i) => {
+    const r = document.createElement('div'); r.className = 'row'; r.style.marginBottom = '6px';
+    const c = document.createElement('input'); c.type = 'color'; c.value = s.c; c.style.flex = '0 0 60px';
+    c.oninput = () => { s.c = c.value; update(); };
+    const p = document.createElement('input'); p.type = 'range'; p.min = 0; p.max = 100; p.value = s.p;
+    const lab = document.createElement('span'); lab.textContent = s.p + '%'; lab.style.flex = '0 0 50px';
+    p.oninput = () => { s.p = +p.value; lab.textContent = s.p + '%'; update(); };
+    const del = document.createElement('button'); del.className = 'secondary'; del.textContent = '✕'; del.style.flex = '0 0 auto';
+    del.disabled = stops.length <= 2; del.onclick = () => { stops.splice(i, 1); renderStops(); update(); };
+    r.append(c, p, lab, del); box.appendChild(r);
+  });
+}
+function gradient() {
+  const list = [...stops].sort((a, b) => a.p - b.p).map(s => `${s.c} ${s.p}%`).join(', '), t = $('type').value;
+  if (t === 'linear') return `linear-gradient(${$('angle').value}deg, ${list})`;
+  if (t === 'radial') return `radial-gradient(${$('shape').value}, ${list})`;
+  return `conic-gradient(from ${$('angle').value}deg, ${list})`;
+}
+function update() {
+  const t = $('type').value;
+  $('angleBox').style.display = t === 'radial' ? 'none' : '';
+  $('shapeBox').style.display = t === 'radial' ? '' : 'none';
+  $('angleVal').textContent = $('angle').value;
+  const g = gradient();
+  $('preview').style.background = g;
+  $('css').textContent = `background: ${stops[0].c};\nbackground: ${g};`;
+}
+$('type').onchange = update; $('angle').oninput = update; $('shape').onchange = update;
+$('add').onclick = () => { stops.push({ c: '#ff6b6b', p: 50 }); renderStops(); update(); };
+$('rand').onclick = () => {
+  const rc = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+  stops = [{ c: rc(), p: 0 }, { c: rc(), p: 100 }]; $('angle').value = Math.floor(Math.random() * 360);
+  renderStops(); update();
+};
+$('copy').onclick = () => {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText($('css').textContent).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+};
+renderStops(); update();
+</script>
+</body>
+</html>

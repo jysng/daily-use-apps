@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Repeater · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Text Repeater</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Repeat text N times with a separator</p>
+    <label for="in">Text to repeat</label>
+    <input id="in" value="Hello world!">
+    <div class="row">
+      <div><label for="n">Times (max 10,000)</label><input id="n" type="number" min="1" max="10000" value="5"></div>
+      <div><label for="sep">Separator</label>
+        <select id="sep"><option value="\n">New line</option><option value=" ">Space</option><option value="">None</option><option value=", ">Comma</option><option value="custom">Custom…</option></select></div>
+      <div><label for="custom">Custom separator</label><input id="custom" value=" | " disabled></div>
+    </div>
+    <label><input type="checkbox" id="num"> Number each repetition</label>
+    <p class="muted" style="font-size:.85rem">Tip: use {n} in your text to insert the repetition number.</p>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="muted" id="info"></span>
+      <button id="copy" style="flex:0 0 auto">Copy</button>
+    </div>
+    <div class="output" id="out" style="max-height:400px;overflow:auto;margin-top:10px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function update(){
+  const text = $('in').value;
+  const n = parseInt($('n').value, 10);
+  $('custom').disabled = $('sep').value !== 'custom';
+  if (!Number.isFinite(n) || n < 1) { $('out').textContent = ''; $('info').textContent = 'Enter a number of times (1 or more).'; return; }
+  if (n > 10000) { $('out').textContent = ''; $('info').textContent = 'Maximum is 10,000 repetitions.'; return; }
+  let sep = $('sep').value === 'custom' ? $('custom').value : $('sep').value.replace('\\n', '\n');
+  sep = sep.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  if ((text.length + sep.length) * n > 5e6) { $('out').textContent = ''; $('info').textContent = 'Result would be too large (over 5 million characters).'; return; }
+  const parts = [];
+  for (let i = 1; i <= n; i++) parts.push(($('num').checked ? i + '. ' : '') + text.replace(/\{n\}/g, i));
+  const out = parts.join(sep);
+  $('out').textContent = out;
+  $('info').textContent = `${n} repetitions, ${out.length.toLocaleString()} characters`;
+}
+['in', 'n', 'sep', 'custom', 'num'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice Roller · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+#dice{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}
+.die{min-width:56px;height:56px;padding:0 8px;border-radius:10px;background:var(--panel2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700}
+.die.max{border-color:var(--accent2)}.die.min{border-color:var(--danger)}
+.roll{animation:roll .35s ease-out}@keyframes roll{from{transform:rotate(-200deg) scale(.5);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Dice Roller</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Roll any number of dice of any size</p>
+    <div class="row">
+      <div><label for="count">Number of dice</label><input id="count" type="number" min="1" max="100" value="2"></div>
+      <div><label for="sides">Sides per die</label><input id="sides" type="number" min="2" max="1000" value="6"></div>
+      <div><label for="mod">Modifier</label><input id="mod" type="number" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="secondary" data-s="4">d4</button><button class="secondary" data-s="6">d6</button>
+      <button class="secondary" data-s="8">d8</button><button class="secondary" data-s="10">d10</button>
+      <button class="secondary" data-s="12">d12</button><button class="secondary" data-s="20">d20</button>
+      <button class="secondary" data-s="100">d100</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="notation" placeholder="Or type notation, e.g. 3d8+2" aria-label="Dice notation">
+      <button id="rollBtn" style="flex:0 0 auto">Roll</button>
+    </div>
+    <div id="dice"></div>
+    <div class="big" id="total">–</div>
+    <p class="muted" style="text-align:center" id="detail">Press Roll (or Enter).</p>
+  </div>
+  <div class="card">
+    <div class="row"><strong>History</strong><button class="secondary" id="clear" style="flex:0 0 auto">Clear</button></div>
+    <div class="output" id="history" style="margin-top:10px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-dice-roller';
+let history = [];
+try { history = JSON.parse(localStorage.getItem(KEY)) || []; if (!Array.isArray(history)) history = []; } catch (e) { history = []; }
+function rand(n) {
+  const max = Math.floor(4294967296 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= max);
+  return a[0] % n + 1;
+}
+const clampInt = (v, lo, hi, d) => { v = Math.floor(Number(v)); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+function renderHistory() { $('history').textContent = history.length ? history.join('\n') : 'No rolls yet.'; }
+function roll() {
+  const nt = $('notation').value.trim();
+  if (nt) {
+    const m = /^(\d*)\s*d\s*(\d+)\s*([+-]\s*\d+)?$/i.exec(nt);
+    if (!m) { $('detail').textContent = 'Could not read "' + nt + '". Try something like 2d6+1.'; return; }
+    $('count').value = m[1] || 1; $('sides').value = m[2]; $('mod').value = m[3] ? m[3].replace(/\s/g, '') : 0;
+  }
+  const n = clampInt($('count').value, 1, 100, 1), s = clampInt($('sides').value, 2, 1000, 6), mod = clampInt($('mod').value, -10000, 10000, 0);
+  $('count').value = n; $('sides').value = s; $('mod').value = mod;
+  const rolls = Array.from({ length: n }, () => rand(s));
+  const sum = rolls.reduce((a, b) => a + b, 0), total = sum + mod;
+  $('dice').innerHTML = rolls.map(r => '<div class="die roll' + (r === s ? ' max' : r === 1 ? ' min' : '') + '">' + r + '</div>').join('');
+  $('total').textContent = total;
+  const label = n + 'd' + s + (mod ? (mod > 0 ? '+' : '') + mod : '');
+  $('detail').textContent = label + ' · rolls: ' + rolls.join(', ') + (mod ? ' · modifier ' + (mod > 0 ? '+' : '') + mod : '') + ' · avg per die ' + (sum / n).toFixed(2);
+  history.unshift(new Date().toLocaleTimeString() + '  ' + label + ' = ' + total + (n > 1 && n <= 20 ? '  [' + rolls.join(', ') + ']' : ''));
+  history = history.slice(0, 30);
+  try { localStorage.setItem(KEY, JSON.stringify(history)); } catch (e) {}
+  renderHistory();
+}
+$('rollBtn').onclick = roll;
+['count', 'sides', 'mod'].forEach(id => $(id).addEventListener('input', () => { $('notation').value = ''; }));
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { $('sides').value = b.dataset.s; $('notation').value = ''; roll(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); roll(); } });
+$('clear').onclick = () => { history = []; try { localStorage.removeItem(KEY); } catch (e) {} renderHistory(); };
+renderHistory();
+</script>
+</body>
+</html>

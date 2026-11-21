@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Font Preview · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Font Preview</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Preview text in different system fonts</p>
+    <label for="txt">Sample text</label>
+    <input id="txt" value="The quick brown fox jumps over the lazy dog 0123456789">
+    <div class="row">
+      <div><label for="size">Size: <span id="sv">28</span>px</label><input type="range" id="size" min="10" max="96" value="28" style="width:100%"></div>
+      <div><label for="weight">Weight</label><select id="weight"><option>300</option><option selected>400</option><option>600</option><option>700</option><option>900</option></select></div>
+      <div><label for="style">Style</label><select id="style"><option>normal</option><option>italic</option></select></div>
+      <div><label for="custom">Add font name</label><input id="custom" placeholder="e.g. Futura, then Enter"></div>
+    </div>
+    <label><input type="checkbox" id="onlyAvail" checked> Hide fonts not installed on this device</label>
+  </div>
+  <div id="list"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const FONTS = ['system-ui', 'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'Arial', 'Helvetica', 'Helvetica Neue', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Roboto', 'Ubuntu', 'Cantarell', 'Noto Sans', 'Open Sans', 'Gill Sans', 'Futura', 'Avenir', 'Avenir Next', 'Optima', 'Lucida Grande', 'Calibri', 'Candara', 'Franklin Gothic Medium', 'Times New Roman', 'Times', 'Georgia', 'Garamond', 'Baskerville', 'Palatino', 'Palatino Linotype', 'Book Antiqua', 'Cambria', 'Didot', 'Hoefler Text', 'Rockwell', 'Courier New', 'Courier', 'Consolas', 'Menlo', 'Monaco', 'SF Mono', 'Lucida Console', 'Cascadia Code', 'DejaVu Sans Mono', 'Liberation Mono', 'Comic Sans MS', 'Impact', 'Brush Script MT', 'Papyrus', 'Copperplate', 'Marker Felt', 'Chalkboard', 'Snell Roundhand'];
+const GENERIC = ['system-ui', 'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy'];
+const mctx = document.createElement('canvas').getContext('2d');
+function installed(f) {
+  if (GENERIC.includes(f)) return true;
+  if (document.fonts && document.fonts.check) { try { if (!document.fonts.check(`16px "${f}"`)) return false; } catch (e) {} }
+  const t = 'mmmmmmmmmmlli1WQ@#';
+  return ['monospace', 'serif', 'sans-serif'].some(b => {
+    mctx.font = `40px ${b}`; const w0 = mctx.measureText(t).width;
+    mctx.font = `40px "${f}", ${b}`; return mctx.measureText(t).width !== w0;
+  });
+}
+const fam = f => GENERIC.includes(f) ? f : `"${f.replace(/"/g, '')}"`;
+function render() {
+  $('sv').textContent = $('size').value;
+  const L = $('list'); L.innerHTML = '';
+  const txt = $('txt').value || 'Sample text';
+  FONTS.forEach(f => {
+    const ok = installed(f); if (!ok && $('onlyAvail').checked) return;
+    const card = document.createElement('div'); card.className = 'card'; card.style.padding = '14px 18px';
+    const head = document.createElement('div'); head.className = 'row'; head.style.justifyContent = 'space-between';
+    const name = document.createElement('span'); name.className = 'muted'; name.textContent = f + (ok ? '' : ' (not installed — fallback shown)'); name.style.flex = '1 1 auto';
+    const b = document.createElement('button'); b.className = 'secondary'; b.textContent = 'Copy CSS'; b.style.flex = '0 0 auto';
+    const css = `font-family: ${fam(f)}${GENERIC.includes(f) ? '' : ', sans-serif'};`;
+    b.onclick = () => { if (!navigator.clipboard) return; navigator.clipboard.writeText(css).then(() => { b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy CSS', 1200); }, () => b.textContent = 'Failed'); };
+    head.append(name, b);
+    const p = document.createElement('div'); p.textContent = txt;
+    p.style.cssText = `font-family:${fam(f)};font-size:${$('size').value}px;font-weight:${$('weight').value};font-style:${$('style').value};word-break:break-word;margin-top:6px`;
+    card.append(head, p); L.appendChild(card);
+  });
+}
+['txt', 'size', 'weight', 'style', 'onlyAvail'].forEach(id => $(id).addEventListener('input', render));
+$('custom').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; const v = $('custom').value.trim().replace(/["';{}<>]/g, '');
+  if (v && !FONTS.includes(v)) { FONTS.unshift(v); } $('custom').value = ''; render();
+});
+render();
+</script>
+</body>
+</html>

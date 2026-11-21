@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Cost Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Fuel Cost Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Trip fuel cost from distance and efficiency</p>
+    <div class="row">
+      <label><input type="radio" name="u" value="us" checked> US (miles, MPG, gallons)</label>
+      <label><input type="radio" name="u" value="metric"> Metric (km, L/100 km, liters)</label>
+    </div>
+    <div class="row">
+      <div><label for="dist" id="distL">Distance (miles)</label><input type="number" id="dist" value="300" min="0"></div>
+      <div><label for="eff" id="effL">Fuel efficiency (MPG)</label><input type="number" id="eff" value="28" min="0" step="0.1"></div>
+      <div><label for="price" id="priceL">Fuel price (per gallon)</label><input type="number" id="price" value="3.50" min="0" step="0.01"></div>
+    </div>
+    <div class="row">
+      <div><label for="people">Split between (people)</label><input type="number" id="people" value="1" min="1" step="1"></div>
+      <label style="align-self:flex-end"><input type="checkbox" id="round"> Round trip</label>
+    </div>
+    <p class="muted" id="msg"></p>
+    <div class="big" id="cost">–</div>
+    <p class="muted" style="text-align:center">total fuel cost</p>
+    <div class="grid2">
+      <div class="stat">Fuel needed<b id="fuel">–</b></div>
+      <div class="stat">Cost per person<b id="pp">–</b></div>
+      <div class="stat">Cost per <span id="unitName">mile</span><b id="per">–</b></div>
+      <div class="stat">Total distance<b id="td">–</b></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = v => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+let prevUnit = 'us';
+function units() {
+  const u = document.querySelector('input[name=u]:checked').value, us = u === 'us';
+  if (u !== prevUnit) { // convert existing values so the trip stays the same
+    const d = parseFloat($('dist').value), e = parseFloat($('eff').value), p = parseFloat($('price').value);
+    if (d > 0) $('dist').value = +(us ? d / 1.609344 : d * 1.609344).toFixed(1);
+    if (e > 0) $('eff').value = +(235.214583 / e).toFixed(1);
+    if (p > 0) $('price').value = +(us ? p * 3.785411784 : p / 3.785411784).toFixed(2);
+    prevUnit = u;
+  }
+  $('distL').textContent = `Distance (${us ? 'miles' : 'km'})`;
+  $('effL').textContent = `Fuel efficiency (${us ? 'MPG' : 'L/100 km'})`;
+  $('priceL').textContent = `Fuel price (per ${us ? 'gallon' : 'liter'})`;
+  $('unitName').textContent = us ? 'mile' : 'km';
+  calc();
+}
+function calc() {
+  const us = prevUnit === 'us', dist = parseFloat($('dist').value), eff = parseFloat($('eff').value), price = parseFloat($('price').value), people = parseInt($('people').value, 10);
+  const ids = ['cost', 'fuel', 'pp', 'per', 'td'];
+  let err = '';
+  if (!(dist >= 0)) err = 'Enter a valid distance.';
+  else if (!(eff > 0)) err = 'Fuel efficiency must be greater than zero.';
+  else if (!(price >= 0)) err = 'Enter a valid fuel price.';
+  else if (!(people >= 1)) err = 'Split must be at least 1 person.';
+  $('msg').textContent = err;
+  if (err) { ids.forEach(i => $(i).textContent = '–'); return; }
+  const total = dist * ($('round').checked ? 2 : 1);
+  const fuel = us ? total / eff : total * eff / 100, cost = fuel * price;
+  $('cost').textContent = money(cost);
+  $('fuel').textContent = `${num(fuel)} ${us ? 'gal' : 'L'}`;
+  $('pp').textContent = money(cost / people);
+  $('per').textContent = total ? money(cost / total) : money(0);
+  $('td').textContent = `${num(total)} ${us ? 'mi' : 'km'}`;
+}
+document.querySelectorAll('input[name=u]').forEach(r => r.addEventListener('change', units));
+['dist', 'eff', 'price', 'people', 'round'].forEach(id => $(id).addEventListener('input', calc));
+units();
+</script>
+</body>
+</html>

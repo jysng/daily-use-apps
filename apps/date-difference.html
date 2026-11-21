@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Date Difference · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Date Difference</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Days between two dates, add/subtract days</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Days between dates</h3>
+      <label for="d1">Start date</label><input type="date" id="d1">
+      <label for="d2">End date</label><input type="date" id="d2">
+      <label><input type="checkbox" id="incl"> Include end date</label>
+      <div class="big" id="diff" style="margin-top:12px">–</div>
+      <div class="output" id="diffDetail"></div>
+    </div>
+    <div class="card">
+      <h3>Add / subtract days</h3>
+      <label for="base">Start date</label><input type="date" id="base">
+      <div class="row">
+        <div><label for="op">Operation</label><select id="op"><option value="1">Add</option><option value="-1">Subtract</option></select></div>
+        <div><label for="n">Amount</label><input type="number" id="n" value="30" step="1"></div>
+        <div><label for="unit">Unit</label><select id="unit"><option>days</option><option>weeks</option><option>months</option><option>years</option></select></div>
+      </div>
+      <label><input type="checkbox" id="biz"> Business days only (skip weekends, days unit)</label>
+      <div class="big" id="res" style="margin-top:12px;font-size:1.6rem">–</div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const t = new Date(), todayUTC = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()));
+$('d1').value = iso(todayUTC); $('base').value = iso(todayUTC);
+$('d2').value = `${todayUTC.getUTCFullYear()}-12-31`;
+if ($('d2').value === $('d1').value) $('d2').value = `${todayUTC.getUTCFullYear() + 1}-12-31`;
+function parse(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }
+const longFmt = d => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+function diff() {
+  const a = parse($('d1').value), b = parse($('d2').value);
+  if (!a || !b) { $('diff').textContent = '–'; $('diffDetail').textContent = 'Pick both dates.'; return; }
+  const sign = b < a ? -1 : 1, [lo, hi] = sign > 0 ? [a, b] : [b, a];
+  let days = Math.round((hi - lo) / 86400000) + ($('incl').checked ? 1 : 0);
+  let wk = 0; for (let d = new Date(lo), k = 0; k < days; k++, d.setUTCDate(d.getUTCDate() + 1)) { const w = d.getUTCDay(); if (w && w < 6) wk++; }
+  let y = hi.getUTCFullYear() - lo.getUTCFullYear(), m = hi.getUTCMonth() - lo.getUTCMonth(), dd = hi.getUTCDate() - lo.getUTCDate();
+  if (dd < 0) { m--; dd += new Date(Date.UTC(hi.getUTCFullYear(), hi.getUTCMonth(), 0)).getUTCDate(); }
+  if (m < 0) { y--; m += 12; }
+  $('diff').textContent = `${(sign * days).toLocaleString()} day${days === 1 ? '' : 's'}`;
+  $('diffDetail').textContent = `${y} years, ${m} months, ${dd} days\n${Math.floor(days / 7).toLocaleString()} weeks and ${days % 7} days\n${wk.toLocaleString()} weekdays (Mon–Fri)\n${(days * 24).toLocaleString()} hours`;
+}
+function add() {
+  const b = parse($('base').value), n = Number($('n').value), sign = +$('op').value, unit = $('unit').value;
+  if (!b || $('n').value.trim() === '' || !Number.isInteger(n)) { $('res').textContent = 'Enter a date and a whole number.'; return; }
+  if (Math.abs(n) > 100000) { $('res').textContent = 'Amount is too large.'; return; }
+  const d = new Date(b), k = n * sign;
+  if (unit === 'days' && $('biz').checked) {
+    let left = Math.abs(k), step = k < 0 ? -1 : 1;
+    while (left > 0) { d.setUTCDate(d.getUTCDate() + step); const w = d.getUTCDay(); if (w && w < 6) left--; }
+  } else if (unit === 'days') d.setUTCDate(d.getUTCDate() + k);
+  else if (unit === 'weeks') d.setUTCDate(d.getUTCDate() + 7 * k);
+  else {
+    const months = unit === 'months' ? k : 12 * k, day = d.getUTCDate();
+    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+  }
+  $('res').textContent = isNaN(d) ? 'Date out of range.' : longFmt(d);
+}
+['d1', 'd2', 'incl'].forEach(id => $(id).addEventListener('input', diff));
+['base', 'op', 'n', 'unit', 'biz'].forEach(id => $(id).addEventListener('input', add));
+diff(); add();
+</script>
+</body>
+</html>

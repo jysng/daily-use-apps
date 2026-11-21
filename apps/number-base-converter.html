@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number Base Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Number Base Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert between binary, octal, decimal and hex</p>
+    <p class="muted" style="font-size:.85rem">Type in any field; the others update live. Supports arbitrarily large integers and negative numbers. Prefixes like 0x, 0b, 0o and underscores are ignored.</p>
+    <div id="fields"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="custom">Custom base (2–36)</label><input id="custom" type="number" min="2" max="36" value="32"></div>
+      <div><label for="cval">Value in custom base</label><input id="cval"></div>
+    </div>
+    <p id="status" class="muted"></p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const BASES = [['Binary', 2], ['Octal', 8], ['Decimal', 10], ['Hexadecimal', 16]];
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+$('fields').innerHTML = BASES.map(([n, b]) => `
+  <label for="b${b}">${n} (base ${b})</label>
+  <div class="row"><input id="b${b}" data-base="${b}" style="flex:6 1 300px;font-family:ui-monospace,Menlo,monospace">
+  <button class="secondary copy" data-id="b${b}" style="flex:0 0 auto">Copy</button></div>`).join('');
+function parse(str, base) {
+  let s = str.trim().toLowerCase().replace(/[_\s]/g, '');
+  let neg = false;
+  if (s.startsWith('-')) { neg = true; s = s.slice(1); }
+  const pre = { 2: '0b', 8: '0o', 16: '0x' }[base];
+  if (pre && s.startsWith(pre)) s = s.slice(2);
+  if (!s) throw new Error('Empty value');
+  let v = 0n; const B = BigInt(base);
+  for (const ch of s) {
+    const d = DIGITS.indexOf(ch);
+    if (d < 0 || d >= base) throw new Error(`"${ch}" is not a valid base-${base} digit`);
+    v = v * B + BigInt(d);
+  }
+  return neg ? -v : v;
+}
+function fmt(v, base) {
+  const s = (v < 0n ? -v : v).toString(base);
+  return (v < 0n ? '-' : '') + (base === 16 ? s.toUpperCase() : s);
+}
+function update(from, base, raw) {
+  try {
+    const v = parse(raw, base);
+    BASES.forEach(([, b]) => { if (`b${b}` !== from) $(`b${b}`).value = fmt(v, b); });
+    const cb = +$('custom').value;
+    if (from !== 'cval') $('cval').value = cb >= 2 && cb <= 36 ? fmt(v, cb) : '';
+    const bits = v === 0n ? 1 : (v < 0n ? -v : v).toString(2).length;
+    $('status').textContent = `✓ ${bits} bit${bits > 1 ? 's' : ''} · ${fmt(v, 10).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)';
+  }
+}
+BASES.forEach(([, b]) => $(`b${b}`).addEventListener('input', e => update(`b${b}`, b, e.target.value)));
+$('cval').addEventListener('input', () => {
+  const cb = +$('custom').value;
+  if (!(cb >= 2 && cb <= 36 && Number.isInteger(cb))) { $('status').textContent = '✗ Custom base must be 2–36'; $('status').style.color = 'var(--danger)'; return; }
+  update('cval', cb, $('cval').value);
+});
+$('custom').addEventListener('input', () => update('b10', 10, $('b10').value));
+document.querySelectorAll('.copy').forEach(btn => btn.onclick = () => {
+  navigator.clipboard.writeText($(btn.dataset.id).value).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+});
+$('b10').value = '2026';
+update('b10', 10, '2026');
+</script>
+</body>
+</html>

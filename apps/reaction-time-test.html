@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reaction Time Test · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+#pad{height:280px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;user-select:none;color:#fff;font-weight:700;font-size:1.6rem;padding:20px;transition:background .1s}
+#pad small{font-size:1rem;font-weight:400;opacity:.9;margin-top:8px}
+.idle{background:#3b5bdb}.wait{background:#c92a2a}.go{background:#2b8a3e}.early{background:#e67700}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Reaction Time Test</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Test how fast you react</p>
+    <div id="pad" class="idle" tabindex="0" role="button"><span id="msg">Click to start</span><small id="sub">When the box turns green, click as fast as you can.</small></div>
+  </div>
+  <div class="card">
+    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+      <div class="stat"><b id="last">–</b>Last (ms)</div>
+      <div class="stat"><b id="avg">–</b>Average of 5</div>
+      <div class="stat"><b id="best">–</b>Best ever</div>
+      <div class="stat"><b id="tries">0</b>Attempts</div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <span class="muted" id="history">No attempts yet.</span>
+      <button class="secondary" id="reset" style="flex:0 0 auto">Reset</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-reaction-time-test';
+let state = 'idle', goAt = 0, timeout = null, times = [];
+function best() { try { return Number(localStorage.getItem(KEY + '-best')) || 0; } catch (e) { return 0; } }
+function set(cls, msg, sub) { state = cls; $('pad').className = cls; $('msg').textContent = msg; $('sub').textContent = sub; }
+function renderStats() {
+  const recent = times.slice(-5);
+  $('last').textContent = times.length ? times[times.length - 1] : '–';
+  $('avg').textContent = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : '–';
+  $('best').textContent = best() || '–';
+  $('tries').textContent = times.length;
+  $('history').textContent = times.length ? 'Recent: ' + times.slice(-10).join(' ms, ') + ' ms' : 'No attempts yet.';
+}
+function rating(ms) { return ms < 200 ? 'Lightning fast! ⚡' : ms < 250 ? 'Great reflexes!' : ms < 320 ? 'Above average.' : ms < 450 ? 'Average.' : 'Keep practicing.'; }
+function press() {
+  if (state === 'idle' || state === 'early' || state === 'result') {
+    set('wait', 'Wait for green…', 'Don\'t click yet!');
+    timeout = setTimeout(() => { goAt = performance.now(); set('go', 'CLICK!', 'Now!'); }, 1500 + Math.random() * 3000);
+  } else if (state === 'wait') {
+    clearTimeout(timeout);
+    set('early', 'Too soon!', 'Click to try again.');
+  } else if (state === 'go') {
+    const ms = Math.round(performance.now() - goAt);
+    times.push(ms);
+    const b = best();
+    if (!b || ms < b) { try { localStorage.setItem(KEY + '-best', ms); } catch (e) {} }
+    set('idle', ms + ' ms', rating(ms) + (!b || ms < b ? ' New best!' : '') + ' Click to go again.');
+    state = 'result';
+    renderStats();
+  }
+}
+$('pad').addEventListener('mousedown', e => { if (e.button === 0) press(); });
+$('pad').addEventListener('touchstart', e => { e.preventDefault(); press(); }, { passive: false });
+$('pad').addEventListener('keydown', e => { if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } });
+$('reset').onclick = () => {
+  clearTimeout(timeout); times = [];
+  try { localStorage.removeItem(KEY + '-best'); } catch (e) {}
+  set('idle', 'Click to start', 'When the box turns green, click as fast as you can.'); renderStats();
+};
+renderStats();
+</script>
+</body>
+</html>

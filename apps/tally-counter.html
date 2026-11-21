@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally Counter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Tally Counter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Count things with multiple counters</p>
+    <form id="addForm" class="row">
+      <input id="name" placeholder="Counter name, e.g. Visitors" maxlength="60" autocomplete="off">
+      <div style="flex:0 1 110px"><input id="step" type="number" value="1" min="1" aria-label="Step" title="Step"></div>
+      <button type="submit" style="flex:0 0 auto">Add counter</button>
+    </form>
+    <div class="row" style="margin-top:12px">
+      <span class="muted" id="total"></span>
+      <button class="secondary" id="resetAll" style="flex:0 0 auto">Reset all</button>
+    </div>
+  </div>
+  <div class="grid2" id="counters"></div>
+</main>
+<script>
+const KEY = 'ua-tally-counter';
+let counters;
+try { counters = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!Array.isArray(counters) || !counters.length) counters = [{ id: 1, name: 'Counter', value: 0, step: 1 }];
+counters = counters.filter(c => c && typeof c.name === 'string').map(c => ({ id: c.id, name: c.name, value: Number(c.value) || 0, step: Math.max(1, Math.floor(Number(c.step)) || 1) }));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(counters)); } catch (e) {} };
+function render() {
+  document.getElementById('counters').innerHTML = counters.map(c =>
+    '<div class="card" data-id="' + c.id + '">' +
+    '<div class="row"><strong>' + esc(c.name) + '</strong><button class="secondary" data-act="del" style="flex:0 0 auto;padding:2px 8px" aria-label="Delete">✕</button></div>' +
+    '<div class="big" data-act="inc" style="cursor:pointer;user-select:none;margin:10px 0">' + c.value + '</div>' +
+    '<div class="row"><button class="secondary" data-act="dec">− ' + c.step + '</button><button data-act="inc">+ ' + c.step + '</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="secondary" data-act="reset">Reset</button><button class="secondary" data-act="rename">Rename</button></div>' +
+    '</div>').join('') || '<p class="muted">No counters. Add one above.</p>';
+  const total = counters.reduce((a, c) => a + c.value, 0);
+  document.getElementById('total').textContent = counters.length + ' counter' + (counters.length === 1 ? '' : 's') + ' · total ' + total;
+}
+document.getElementById('counters').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'), card = e.target.closest('[data-id]');
+  if (!el || !card) return;
+  const c = counters.find(x => String(x.id) === card.dataset.id); if (!c) return;
+  switch (el.dataset.act) {
+    case 'inc': c.value += c.step; break;
+    case 'dec': c.value -= c.step; break;
+    case 'reset': c.value = 0; break;
+    case 'rename': { const n = prompt('New name', c.name); if (n && n.trim()) c.name = n.trim().slice(0, 60); break; }
+    case 'del': if (!confirm('Delete "' + c.name + '"?')) return; counters = counters.filter(x => x !== c); break;
+  }
+  save(); render();
+});
+document.getElementById('addForm').onsubmit = e => {
+  e.preventDefault();
+  const name = document.getElementById('name').value.trim() || 'Counter ' + (counters.length + 1);
+  const step = Math.max(1, Math.floor(Number(document.getElementById('step').value)) || 1);
+  counters.push({ id: Date.now(), name, value: 0, step });
+  document.getElementById('name').value = ''; save(); render();
+};
+document.getElementById('resetAll').onclick = () => { if (confirm('Reset all counters to 0?')) { counters.forEach(c => c.value = 0); save(); render(); } };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || !counters.length) return;
+  if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') { counters[0].value += counters[0].step; save(); render(); }
+  if (e.key === '-' || e.key === 'ArrowDown') { counters[0].value -= counters[0].step; save(); render(); }
+});
+render();
+</script>
+</body>
+</html>

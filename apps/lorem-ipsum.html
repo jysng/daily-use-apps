@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lorem Ipsum Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Lorem Ipsum Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Generate placeholder paragraphs, sentences or words</p>
+    <div class="row">
+      <div><label for="n">Amount</label><input id="n" type="number" min="1" max="500" value="3"></div>
+      <div><label for="type">Unit</label>
+        <select id="type"><option value="p">Paragraphs</option><option value="s">Sentences</option><option value="w">Words</option></select></div>
+      <div><label for="fmt">Format</label>
+        <select id="fmt"><option value="text">Plain text</option><option value="html">HTML &lt;p&gt; tags</option></select></div>
+    </div>
+    <label><input type="checkbox" id="start" checked> Start with "Lorem ipsum dolor sit amet…"</label>
+    <div class="row" style="margin-top:10px">
+      <button id="gen">Generate</button>
+      <button class="secondary" id="copy">Copy</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="output" id="out"></div>
+    <p class="muted" id="info"></p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const W = ('lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum curabitur pretium tincidunt lacus nulla gravida orci a odio nullam varius turpis integer mauris faucibus vitae vestibulum ante primis luctus ultrices posuere cubilia curae donec pharetra magna vestibulum aliquet ultrices erat tortor sollicitudin mi sit amet lobortis sapien').split(' ');
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const word = () => W[rnd(0, W.length - 1)];
+function sentence(){
+  const n = rnd(6, 14), arr = [];
+  for (let i = 0; i < n; i++) arr.push(word());
+  if (n > 8) arr[rnd(3, n - 3)] += ',';
+  const s = arr.join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+}
+function paragraph(){ const n = rnd(4, 7), a = []; for (let i = 0; i < n; i++) a.push(sentence()); return a.join(' '); }
+const OPEN = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
+function generate(){
+  let n = parseInt($('n').value, 10);
+  if (!Number.isFinite(n) || n < 1) { $('out').textContent = 'Please enter an amount of at least 1.'; $('info').textContent = ''; return; }
+  n = Math.min(n, 500);
+  const type = $('type').value, start = $('start').checked;
+  let parts = [];
+  if (type === 'w') {
+    const ws = []; for (let i = 0; i < n; i++) ws.push(word());
+    if (start) OPEN.toLowerCase().replace(/[.,]/g, '').split(' ').slice(0, n).forEach((w, i) => ws[i] = w);
+    let s = ws.join(' '); s = s.charAt(0).toUpperCase() + s.slice(1);
+    parts = [s];
+  } else if (type === 's') {
+    const ss = []; for (let i = 0; i < n; i++) ss.push(sentence());
+    if (start) ss[0] = OPEN;
+    parts = [ss.join(' ')];
+  } else {
+    for (let i = 0; i < n; i++) parts.push(paragraph());
+    if (start) parts[0] = OPEN + ' ' + parts[0];
+  }
+  const html = $('fmt').value === 'html';
+  $('out').textContent = html ? parts.map(p => '<p>' + p + '</p>').join('\n') : parts.join('\n\n');
+  const wc = parts.join(' ').split(/\s+/).filter(Boolean).length;
+  $('info').textContent = wc + ' words, ' + parts.join('').length + ' characters';
+}
+['n', 'type', 'fmt', 'start'].forEach(id => $(id).addEventListener('input', generate));
+$('gen').onclick = generate;
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+generate();
+</script>
+</body>
+</html>

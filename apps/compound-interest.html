@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compound Interest · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Compound Interest</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Project savings growth over time</p>
+    <div class="row">
+      <div><label for="p">Initial deposit</label><input type="number" id="p" value="10000" min="0"></div>
+      <div><label for="c">Monthly contribution</label><input type="number" id="c" value="200" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="r">Annual interest rate (%)</label><input type="number" id="r" value="7" step="0.1"></div>
+      <div><label for="y">Years</label><input type="number" id="y" value="20" min="1" max="100"></div>
+      <div><label for="f">Compounding</label><select id="f"><option value="1">Annually</option><option value="4">Quarterly</option><option value="12" selected>Monthly</option><option value="365">Daily</option></select></div>
+    </div>
+    <p class="muted" id="msg"></p>
+    <div class="grid2">
+      <div class="stat">Future value<b id="fv">–</b></div>
+      <div class="stat">Total contributions<b id="tc">–</b></div>
+      <div class="stat">Interest earned<b id="ie">–</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <canvas id="chart" width="860" height="240"></canvas>
+    <div style="max-height:360px;overflow:auto;margin-top:10px">
+      <table><thead><tr><th>Year</th><th>Contributions</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="tbl"></tbody></table>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function calc() {
+  const P = parseFloat($('p').value), C = parseFloat($('c').value) || 0, r = parseFloat($('r').value) / 100, Y = parseInt($('y').value, 10), n = +$('f').value;
+  if (!(P >= 0) || C < 0 || !isFinite(r) || !(Y >= 1 && Y <= 100)) {
+    $('msg').textContent = 'Enter a non-negative deposit, a valid rate and 1–100 years.';
+    ['fv', 'tc', 'ie'].forEach(i => $(i).textContent = '–'); $('tbl').innerHTML = ''; return;
+  }
+  $('msg').textContent = '';
+  // simulate month by month; convert compounding rate to equivalent monthly growth
+  const monthly = Math.pow(1 + r / n, n / 12) - 1;
+  let bal = P, contrib = P; const rows = [], series = [{ bal, contrib }];
+  for (let yr = 1; yr <= Y; yr++) {
+    for (let m = 0; m < 12; m++) { bal = bal * (1 + monthly) + C; contrib += C; }
+    series.push({ bal, contrib });
+    rows.push(`<tr><td>${yr}</td><td>${money(contrib)}</td><td>${money(bal - contrib)}</td><td>${money(bal)}</td></tr>`);
+  }
+  $('fv').textContent = money(bal); $('tc').textContent = money(contrib); $('ie').textContent = money(bal - contrib);
+  $('tbl').innerHTML = rows.join('');
+  draw(series);
+}
+function draw(s) {
+  const cv = $('chart'), x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 30;
+  x.clearRect(0, 0, W, H);
+  const max = Math.max(...s.map(d => Math.max(d.bal, d.contrib)), 1), bw = (W - pad * 2) / s.length;
+  const css = getComputedStyle(document.documentElement);
+  s.forEach((d, i) => {
+    const hB = Math.max(0, d.bal) / max * (H - pad * 2), hC = Math.min(d.contrib, Math.max(0, d.bal)) / max * (H - pad * 2), X = pad + i * bw + 1;
+    x.fillStyle = css.getPropertyValue('--accent2'); x.fillRect(X, H - pad - hB, bw - 2, hB);
+    x.fillStyle = css.getPropertyValue('--accent'); x.fillRect(X, H - pad - hC, bw - 2, hC);
+  });
+  x.fillStyle = css.getPropertyValue('--muted'); x.font = '12px system-ui';
+  x.fillText('■ Contributions', pad, 16); x.fillStyle = css.getPropertyValue('--accent2'); x.fillText('■ Interest', pad + 110, 16);
+  x.fillStyle = css.getPropertyValue('--muted'); x.fillText('Year 0', pad, H - 10); x.fillText('Year ' + (s.length - 1), W - pad - 50, H - 10);
+}
+['p', 'c', 'r', 'y', 'f'].forEach(id => $(id).addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

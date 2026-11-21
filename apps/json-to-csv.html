@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON to CSV · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>JSON to CSV</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert a JSON array to CSV</p>
+    <label for="inp">JSON array of objects</label>
+    <textarea id="inp">[
+  {"id": 1, "name": "Alice", "email": "alice@example.com", "address": {"city": "Paris"}},
+  {"id": 2, "name": "Bob, Jr.", "email": "bob@example.com", "tags": ["admin", "dev"]},
+  {"id": 3, "name": "Carol \"CJ\"", "email": "carol@example.com", "address": {"city": "Oslo"}}
+]</textarea>
+    <div class="row" style="margin-top:10px">
+      <div><label for="delim">Delimiter</label>
+        <select id="delim"><option value=",">Comma ,</option><option value=";">Semicolon ;</option><option value="&#9;">Tab</option><option value="|">Pipe |</option></select></div>
+      <label style="margin:0"><input type="checkbox" id="flat" checked> Flatten nested objects (a.b)</label>
+      <label style="margin:0"><input type="checkbox" id="hdr" checked> Header row</label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted"></strong>
+      <button id="dl" class="secondary" style="flex:0 0 auto">Download .csv</button>
+      <button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <div id="out" class="output" style="margin-top:8px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function flatten(obj, prefix, out) {
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? prefix + '.' + k : k;
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) flatten(v, key, out);
+    else out[key] = v;
+  }
+  return out;
+}
+function cell(v, d) {
+  if (v === null || v === undefined) return '';
+  let s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (s.includes(d) || /[",\r\n]/.test(s) || /^\s|\s$/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function run() {
+  const d = $('delim').value;
+  try {
+    let data = JSON.parse($('inp').value);
+    if (!Array.isArray(data)) data = [data];
+    if (!data.length) throw new Error('Array is empty');
+    const rows = data.map(r => (r && typeof r === 'object' && !Array.isArray(r)) ? ($('flat').checked ? flatten(r, '', {}) : r) : { value: r });
+    const cols = [];
+    rows.forEach(r => Object.keys(r).forEach(k => { if (!cols.includes(k)) cols.push(k); }));
+    const lines = rows.map(r => cols.map(c => cell(r[c], d)).join(d));
+    if ($('hdr').checked) lines.unshift(cols.map(c => cell(c, d)).join(d));
+    $('out').textContent = lines.join('\n');
+    $('status').textContent = `✓ ${rows.length} rows × ${cols.length} columns`;
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)';
+  }
+}
+document.querySelectorAll('textarea,select,input').forEach(el => el.addEventListener('input', run));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+$('dl').onclick = () => {
+  const url = URL.createObjectURL(new Blob([$('out').textContent], { type: 'text/csv' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'data.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+run();
+</script>
+</body>
+</html>

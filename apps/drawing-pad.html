@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing Pad · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Drawing Pad</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Sketch and download your drawing</p>
+    <div class="row">
+      <div style="flex:0 0 70px"><label for="color">Color</label><input type="color" id="color" value="#222222"></div>
+      <div><label for="size">Brush: <span id="sv">6</span>px</label><input type="range" id="size" min="1" max="60" value="6" style="width:100%"></div>
+      <div><label for="tool">Tool</label><select id="tool"><option value="pen">Pen</option><option value="eraser">Eraser</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="circle">Circle</option></select></div>
+      <div><label for="bg">Paper</label><input type="color" id="bg" value="#ffffff"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="secondary" id="undo">↶ Undo</button><button class="secondary" id="redo">↷ Redo</button>
+      <button class="secondary" id="clear">Clear</button><button id="dl">Download PNG</button>
+    </div>
+  </div>
+  <div class="card" style="padding:8px"><canvas id="cv" width="860" height="520" style="width:100%;touch-action:none;cursor:crosshair;display:block"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+let undo = [], redo = [], drawing = false, start = null, last = null, snap = null;
+function fillBg() { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = $('bg').value; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+function save() { undo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (undo.length > 40) undo.shift(); redo = []; }
+function pos(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+function style() {
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = +$('size').value;
+  ctx.strokeStyle = $('tool').value === 'eraser' ? $('bg').value : $('color').value;
+}
+cv.addEventListener('pointerdown', e => {
+  save(); drawing = true; start = last = pos(e); snap = ctx.getImageData(0, 0, cv.width, cv.height);
+  cv.setPointerCapture(e.pointerId); style();
+  if (['pen', 'eraser'].includes($('tool').value)) { ctx.beginPath(); ctx.arc(start.x, start.y, ctx.lineWidth / 2, 0, 7); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drawing) return; const p = pos(e), t = $('tool').value; style();
+  if (t === 'pen' || t === 'eraser') { ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; return; }
+  ctx.putImageData(snap, 0, 0); ctx.beginPath();
+  if (t === 'line') { ctx.moveTo(start.x, start.y); ctx.lineTo(p.x, p.y); }
+  else if (t === 'rect') ctx.rect(start.x, start.y, p.x - start.x, p.y - start.y);
+  else if (t === 'circle') ctx.arc(start.x, start.y, Math.hypot(p.x - start.x, p.y - start.y), 0, Math.PI * 2);
+  ctx.stroke();
+});
+const end = () => { drawing = false; };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+$('size').oninput = () => $('sv').textContent = $('size').value;
+$('undo').onclick = () => { if (!undo.length) return; redo.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.putImageData(undo.pop(), 0, 0); };
+$('redo').onclick = () => { if (!redo.length) return; undo.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.putImageData(redo.pop(), 0, 0); };
+$('clear').onclick = () => { save(); fillBg(); };
+$('bg').oninput = () => { save(); fillBg(); };
+$('dl').onclick = () => cv.toBlob(b => {
+  if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'drawing.png'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}, 'image/png');
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? $('redo') : $('undo')).click(); }
+});
+fillBg();
+ctx.fillStyle = '#bbb'; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Draw here ✏️  (Clear to remove this hint)', cv.width / 2, cv.height / 2);
+</script>
+</body>
+</html>

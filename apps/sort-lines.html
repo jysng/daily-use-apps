@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort Lines · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Sort Lines</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Sort lines alphabetically, numerically, by length or randomly</p>
+    <div class="row">
+      <div><label for="mode">Sort by</label>
+        <select id="mode">
+          <option value="alpha">Alphabetical</option>
+          <option value="natural">Natural (file2 &lt; file10)</option>
+          <option value="num">Numeric</option>
+          <option value="len">Line length</option>
+          <option value="random">Random shuffle</option>
+        </select></div>
+      <div><label for="dir">Order</label>
+        <select id="dir"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="ci" checked> Case-insensitive</label>
+      <label><input type="checkbox" id="blank" checked> Remove blank lines</label>
+      <label><input type="checkbox" id="uniq"> Remove duplicates</label>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">banana
+Apple
+cherry
+file10.txt
+file2.txt
+42
+7
+kiwi</textarea></div>
+      <div><label for="out">Sorted</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted" id="info"></span>
+      <button class="secondary" id="again" style="flex:0 0 auto">Re-shuffle</button>
+      <button id="copy" style="flex:0 0 auto">Copy result</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function update(){
+  let lines = $('in').value.split(/\r?\n/);
+  if ($('blank').checked) lines = lines.filter(l => l.trim());
+  const ci = $('ci').checked, mode = $('mode').value;
+  if ($('uniq').checked) {
+    const seen = new Set();
+    lines = lines.filter(l => { const k = ci ? l.toLowerCase() : l; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  const opts = { sensitivity: ci ? 'base' : 'variant', numeric: mode === 'natural' };
+  let nonNum = 0;
+  if (mode === 'random') {
+    for (let i = lines.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [lines[i], lines[j]] = [lines[j], lines[i]]; }
+  } else {
+    const cmp = {
+      alpha: (a, b) => a.localeCompare(b, undefined, opts),
+      natural: (a, b) => a.localeCompare(b, undefined, opts),
+      len: (a, b) => a.length - b.length || a.localeCompare(b, undefined, opts),
+      num: (a, b) => {
+        const x = parseFloat(a.replace(/[^\d.eE+-]/g, '')), y = parseFloat(b.replace(/[^\d.eE+-]/g, ''));
+        const xn = isNaN(x), yn = isNaN(y);
+        if (xn || yn) return xn - yn || a.localeCompare(b);
+        return x - y;
+      }
+    }[mode];
+    lines.sort(cmp);
+    if ($('dir').value === 'desc') lines.reverse();
+    if (mode === 'num') nonNum = lines.filter(l => isNaN(parseFloat(l.replace(/[^\d.eE+-]/g, '')))).length;
+  }
+  $('out').value = lines.join('\n');
+  $('info').textContent = lines.length + ' lines' + (nonNum ? ` (${nonNum} non-numeric line(s) placed last)` : '');
+  $('again').style.display = mode === 'random' ? '' : 'none';
+}
+['in', 'mode', 'dir', 'ci', 'blank', 'uniq'].forEach(id => $(id).addEventListener('input', update));
+$('again').onclick = update;
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy result', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

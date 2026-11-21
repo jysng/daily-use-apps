@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remove Duplicate Lines · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Remove Duplicate Lines</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Strip repeated lines from a list</p>
+    <div class="row">
+      <label><input type="checkbox" id="ci"> Case-insensitive</label>
+      <label><input type="checkbox" id="trim" checked> Trim whitespace</label>
+      <label><input type="checkbox" id="blank" checked> Remove blank lines</label>
+      <label><input type="checkbox" id="sort"> Sort result</label>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">apple
+banana
+Apple
+cherry
+banana
+
+cherry
+date</textarea></div>
+      <div><label for="out">Result</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted" id="info"></span>
+      <button id="copy" style="flex:0 0 auto">Copy result</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function update(){
+  const seen = new Set(), out = [];
+  let lines = $('in').value.split(/\r?\n/);
+  const total = lines.length;
+  for (let l of lines) {
+    if ($('trim').checked) l = l.trim();
+    if ($('blank').checked && !l.trim()) continue;
+    const key = $('ci').checked ? l.toLowerCase() : l;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(l);
+  }
+  if ($('sort').checked) out.sort((a, b) => a.localeCompare(b));
+  $('out').value = out.join('\n');
+  $('info').textContent = `${total} lines in, ${out.length} lines out, ${total - out.length} removed.`;
+}
+['in', 'ci', 'trim', 'blank', 'sort'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy result', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWT Decoder · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>JWT Decoder</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Decode JSON Web Token header and payload</p>
+    <label for="inp">Token</label>
+    <textarea id="inp" style="min-height:100px">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMiwiZXhwIjoxOTE2MjM5MDIyfQ.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30</textarea>
+    <p id="status" class="muted"></p>
+    <p class="muted" style="font-size:.85rem">Decoding happens locally in your browser. The signature is <b>not</b> verified.</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="row"><strong>Header</strong><button class="secondary copy" data-t="hdr" style="flex:0 0 auto">Copy</button></div>
+      <div id="hdr" class="output"></div>
+    </div>
+    <div class="card">
+      <div class="row"><strong>Payload</strong><button class="secondary copy" data-t="pay" style="flex:0 0 auto">Copy</button></div>
+      <div id="pay" class="output"></div>
+    </div>
+  </div>
+  <div class="card">
+    <strong>Claims</strong>
+    <table id="claims"></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function b64url(part) {
+  let s = part.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+const NAMES = { iss: 'Issuer', sub: 'Subject', aud: 'Audience', exp: 'Expires', nbf: 'Not before', iat: 'Issued at', jti: 'JWT ID' };
+function run() {
+  const tok = $('inp').value.trim().replace(/^Bearer\s+/i, '');
+  $('hdr').textContent = $('pay').textContent = ''; $('claims').innerHTML = '';
+  if (!tok) { $('status').textContent = 'Paste a JWT above.'; $('status').style.color = ''; return; }
+  const parts = tok.split('.');
+  try {
+    if (parts.length < 2) throw new Error('A JWT needs at least two dot-separated parts');
+    const header = JSON.parse(b64url(parts[0]));
+    const payload = JSON.parse(b64url(parts[1]));
+    $('hdr').textContent = JSON.stringify(header, null, 2);
+    $('pay').textContent = JSON.stringify(payload, null, 2);
+    let rows = '<tr><th>Claim</th><th>Value</th><th>Meaning</th></tr>';
+    const now = Date.now() / 1000;
+    for (const [k, v] of Object.entries(payload)) {
+      let note = NAMES[k] || '';
+      if (['exp', 'nbf', 'iat'].includes(k) && typeof v === 'number') {
+        note += ' · ' + new Date(v * 1000).toLocaleString();
+        if (k === 'exp') note += v < now ? ' (EXPIRED)' : ' (valid)';
+      }
+      rows += `<tr><td>${esc(k)}</td><td>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</td><td class="muted">${esc(note)}</td></tr>`;
+    }
+    $('claims').innerHTML = rows;
+    const exp = payload.exp;
+    $('status').textContent = `✓ Decoded · alg ${header.alg || '?'}` + (typeof exp === 'number' ? (exp < now ? ' · token expired' : ' · not expired') : '');
+    $('status').style.color = typeof exp === 'number' && exp < now ? 'var(--danger)' : 'var(--accent2)';
+  } catch (e) {
+    $('status').textContent = '✗ Invalid token: ' + e.message;
+    $('status').style.color = 'var(--danger)';
+  }
+}
+$('inp').addEventListener('input', run);
+document.querySelectorAll('.copy').forEach(b => b.onclick = () => {
+  navigator.clipboard.writeText($(b.dataset.t).textContent).then(() => {
+    b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+});
+run();
+</script>
+</body>
+</html>

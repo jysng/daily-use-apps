@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Box Shadow Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Box Shadow Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Design CSS box shadows visually</p>
+    <div class="grid2">
+      <div>
+        <label>Offset X: <span id="xv"></span>px</label><input type="range" id="x" min="-100" max="100" value="10" style="width:100%">
+        <label>Offset Y: <span id="yv"></span>px</label><input type="range" id="y" min="-100" max="100" value="10" style="width:100%">
+        <label>Blur: <span id="bv"></span>px</label><input type="range" id="b" min="0" max="150" value="30" style="width:100%">
+        <label>Spread: <span id="sv"></span>px</label><input type="range" id="s" min="-50" max="80" value="0" style="width:100%">
+        <label>Opacity: <span id="ov"></span>%</label><input type="range" id="o" min="0" max="100" value="35" style="width:100%">
+        <div class="row">
+          <div><label>Shadow color</label><input type="color" id="c" value="#000000"></div>
+          <div><label>Box color</label><input type="color" id="box" value="#6c8cff"></div>
+          <div><label>Background</label><input type="color" id="bg" value="#ffffff"></div>
+        </div>
+        <label><input type="checkbox" id="inset"> Inset</label>
+      </div>
+      <div id="stage" style="display:flex;align-items:center;justify-content:center;min-height:300px;border-radius:12px">
+        <div id="target" style="width:150px;height:150px;border-radius:16px"></div>
+      </div>
+    </div>
+    <label>CSS</label>
+    <div class="output" id="css"></div>
+    <div class="row" style="margin-top:10px"><button id="copy">Copy CSS</button><span class="muted" id="msg"></span></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255}, ${a})`; }
+function update() {
+  ['x', 'y', 'b', 's', 'o'].forEach(k => $(k + 'v').textContent = $(k).value);
+  const sh = `${$('inset').checked ? 'inset ' : ''}${$('x').value}px ${$('y').value}px ${$('b').value}px ${$('s').value}px ${rgba($('c').value, (+$('o').value / 100).toFixed(2))}`;
+  $('target').style.boxShadow = sh; $('target').style.background = $('box').value; $('stage').style.background = $('bg').value;
+  $('css').textContent = `box-shadow: ${sh};`;
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', update));
+$('copy').onclick = () => {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText($('css').textContent).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+};
+update();
+</script>
+</body>
+</html>

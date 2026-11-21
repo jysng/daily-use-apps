@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMI Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>BMI Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Body mass index in metric or imperial</p>
+    <div class="row" style="flex:0">
+      <label><input type="radio" name="u" value="metric" checked> Metric (cm, kg)</label>
+      <label><input type="radio" name="u" value="imperial"> Imperial (ft/in, lb)</label>
+    </div>
+    <div class="row" id="metric">
+      <div><label for="cm">Height (cm)</label><input type="number" id="cm" value="175" min="0"></div>
+      <div><label for="kg">Weight (kg)</label><input type="number" id="kg" value="70" min="0" step="0.1"></div>
+    </div>
+    <div class="row" id="imperial" hidden>
+      <div><label for="ft">Height (ft)</label><input type="number" id="ft" value="5" min="0"></div>
+      <div><label for="in">Height (in)</label><input type="number" id="in" value="9" min="0" step="0.5"></div>
+      <div><label for="lb">Weight (lb)</label><input type="number" id="lb" value="154" min="0" step="0.1"></div>
+    </div>
+    <div class="big" id="bmi" style="margin-top:16px">–</div>
+    <p id="cat" style="text-align:center;font-weight:600;margin:4px 0"></p>
+    <p class="muted" id="range" style="text-align:center"></p>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Category</th><th>BMI</th></tr></thead>
+      <tbody><tr><td>Underweight</td><td>&lt; 18.5</td></tr><tr><td>Normal weight</td><td>18.5 – 24.9</td></tr><tr><td>Overweight</td><td>25 – 29.9</td></tr><tr><td>Obesity</td><td>≥ 30</td></tr></tbody>
+    </table>
+    <p class="muted">BMI is a screening measure and does not account for muscle mass, age, or body composition.</p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const unit = () => document.querySelector('input[name=u]:checked').value;
+function calc() {
+  const imp = unit() === 'imperial';
+  $('metric').hidden = imp; $('imperial').hidden = !imp;
+  let m, kg;
+  if (imp) { m = ((parseFloat($('ft').value) || 0) * 12 + (parseFloat($('in').value) || 0)) * 0.0254; kg = parseFloat($('lb').value) * 0.45359237; }
+  else { m = parseFloat($('cm').value) / 100; kg = parseFloat($('kg').value); }
+  if (!(m > 0.3 && m < 3) || !(kg > 1 && kg < 700)) {
+    $('bmi').textContent = '–'; $('cat').textContent = 'Enter a realistic height and weight.'; $('cat').style.color = 'var(--danger)'; $('range').textContent = ''; return;
+  }
+  const bmi = kg / (m * m);
+  const [cat, col] = bmi < 18.5 ? ['Underweight', 'var(--accent)'] : bmi < 25 ? ['Normal weight', 'var(--accent2)'] : bmi < 30 ? ['Overweight', '#f6ad55'] : ['Obesity', 'var(--danger)'];
+  $('bmi').textContent = bmi.toFixed(1);
+  $('cat').textContent = cat; $('cat').style.color = col;
+  const lo = 18.5 * m * m, hi = 24.9 * m * m;
+  const fmt = v => imp ? (v / 0.45359237).toFixed(1) + ' lb' : v.toFixed(1) + ' kg';
+  $('range').textContent = `Healthy weight range for your height: ${fmt(lo)} – ${fmt(hi)}`;
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

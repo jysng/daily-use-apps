@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Resizer · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Image Resizer</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Resize and convert images in the browser</p>
+    <label for="file">Choose an image (or drop one on the preview)</label>
+    <input type="file" id="file" accept="image/*">
+    <div class="row">
+      <div><label for="w">Width (px)</label><input type="number" id="w" min="1" max="10000"></div>
+      <div><label for="h">Height (px)</label><input type="number" id="h" min="1" max="10000"></div>
+      <div><label for="pct">Scale %</label><input type="number" id="pct" min="1" max="1000" value="100"></div>
+    </div>
+    <div class="row">
+      <label style="flex:0 0 auto"><input type="checkbox" id="lock" checked> Keep aspect ratio</label>
+      <div><label for="fmt">Format</label><select id="fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></div>
+      <div><label for="q">Quality: <span id="qv">0.9</span></label><input type="range" id="q" min="0.1" max="1" step="0.05" value="0.9" style="width:100%"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="dl">Download resized</button><span class="muted" id="info"></span></div>
+  </div>
+  <div class="card" id="drop" style="text-align:center"><canvas id="cv"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+let img = null, name = 'demo';
+function demo() {
+  const c = document.createElement('canvas'); c.width = 800; c.height = 500; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 800, 500); g.addColorStop(0, '#6c8cff'); g.addColorStop(1, '#4fd1c5');
+  x.fillStyle = g; x.fillRect(0, 0, 800, 500);
+  for (let i = 0; i < 25; i++) { x.fillStyle = `hsla(${i * 37},80%,60%,.6)`; x.beginPath(); x.arc(Math.random() * 800, Math.random() * 500, 20 + Math.random() * 60, 0, 7); x.fill(); }
+  x.fillStyle = '#fff'; x.font = 'bold 60px system-ui'; x.textAlign = 'center'; x.fillText('Demo 800×500', 400, 270);
+  const i = new Image(); i.onload = () => setImg(i, 'demo'); i.src = c.toDataURL();
+}
+function setImg(i, n) { img = i; name = n; $('w').value = i.naturalWidth; $('h').value = i.naturalHeight; $('pct').value = 100; draw(); }
+function dims() {
+  const w = Math.round(+$('w').value), h = Math.round(+$('h').value);
+  if (!(w > 0 && h > 0 && w <= 10000 && h <= 10000)) return null; return [w, h];
+}
+function draw() {
+  if (!img) return; const d = dims();
+  if (!d) { $('info').textContent = 'Enter a size between 1 and 10000 px.'; return; }
+  cv.width = d[0]; cv.height = d[1]; ctx.imageSmoothingQuality = 'high';
+  if ($('fmt').value === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, d[0], d[1]); }
+  ctx.drawImage(img, 0, 0, d[0], d[1]);
+  $('info').textContent = `Original ${img.naturalWidth}×${img.naturalHeight} → ${d[0]}×${d[1]}`;
+}
+function load(file) {
+  if (!file || !file.type.startsWith('image/')) { $('info').textContent = 'Please choose an image file.'; return; }
+  const url = URL.createObjectURL(file), i = new Image();
+  i.onload = () => { setImg(i, file.name.replace(/\.[^.]+$/, '')); };
+  i.onerror = () => { $('info').textContent = 'Could not read that image.'; URL.revokeObjectURL(url); };
+  i.src = url;
+}
+$('file').onchange = e => load(e.target.files[0]);
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.style.outline = '2px dashed var(--accent)'; };
+drop.ondragleave = () => drop.style.outline = '';
+drop.ondrop = e => { e.preventDefault(); drop.style.outline = ''; load(e.dataTransfer.files[0]); };
+const ratio = () => img ? img.naturalHeight / img.naturalWidth : 1;
+$('w').oninput = () => { if ($('lock').checked && img) $('h').value = Math.round($('w').value * ratio()); draw(); };
+$('h').oninput = () => { if ($('lock').checked && img) $('w').value = Math.round($('h').value / ratio()); draw(); };
+$('pct').oninput = () => { if (!img) return; const p = +$('pct').value / 100; if (p > 0) { $('w').value = Math.max(1, Math.round(img.naturalWidth * p)); $('h').value = Math.max(1, Math.round(img.naturalHeight * p)); draw(); } };
+$('fmt').onchange = draw;
+$('q').oninput = () => $('qv').textContent = $('q').value;
+$('dl').onclick = () => {
+  if (!img || !dims()) return; draw();
+  const fmt = $('fmt').value, ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+  cv.toBlob(b => {
+    if (!b) { $('info').textContent = 'Export failed (format may be unsupported).'; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${name}-${cv.width}x${cv.height}.${ext}`; a.click();
+    $('info').textContent = `Saved ${(b.size / 1024).toFixed(1)} KB`;
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, fmt, +$('q').value);
+};
+demo();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regex Tester · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+mark{background:rgba(108,140,255,.35);color:inherit;border-radius:3px;outline:1px solid var(--accent)}
+mark:nth-of-type(even){background:rgba(79,209,197,.35);outline-color:var(--accent2)}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Regex Tester</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Test regular expressions with live highlighting</p>
+    <div class="row">
+      <div style="flex:4 1 300px"><label for="pat">Pattern</label><input id="pat" value="(\w+)@(\w+)\.com"></div>
+      <div style="flex:1 1 80px"><label for="flags">Flags</label><input id="flags" value="gi"></div>
+    </div>
+    <label for="txt">Test string</label>
+    <textarea id="txt">Contact alice@example.com or BOB@test.com.
+Not an email: carol(at)nowhere.org</textarea>
+    <p id="status" class="muted"></p>
+  </div>
+  <div class="card">
+    <strong>Highlighted</strong>
+    <div id="hl" class="output" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <div class="row"><strong>Matches</strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy matches</button></div>
+    <table id="tbl"></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let found = [];
+function run() {
+  const pat = $('pat').value, txt = $('txt').value;
+  let flags = $('flags').value.replace(/[^dgimsuyv]/g, '');
+  found = [];
+  $('tbl').innerHTML = '';
+  if (!pat) { $('hl').textContent = txt; $('status').textContent = 'Enter a pattern.'; $('status').style.color = ''; return; }
+  let re;
+  try {
+    re = new RegExp(pat, flags.includes('g') ? flags : flags + 'g');
+  } catch (e) {
+    $('hl').textContent = txt;
+    $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)'; return;
+  }
+  const single = !flags.includes('g');
+  let html = '', last = 0, m, guard = 0;
+  while ((m = re.exec(txt)) !== null && guard++ < 5000) {
+    found.push(m);
+    html += esc(txt.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = m.index + m[0].length;
+    if (m[0] === '') re.lastIndex++;
+    if (single) break;
+  }
+  html += esc(txt.slice(last));
+  $('hl').innerHTML = html;
+  let rows = '<tr><th>#</th><th>Index</th><th>Match</th><th>Groups</th></tr>';
+  found.forEach((m, i) => {
+    const groups = m.slice(1).map((g, j) => `$${j + 1}: ${g === undefined ? '∅' : g}`);
+    if (m.groups) Object.entries(m.groups).forEach(([k, v]) => groups.push(`${k}: ${v}`));
+    rows += `<tr><td>${i + 1}</td><td>${m.index}</td><td><code>${esc(m[0])}</code></td><td class="muted">${esc(groups.join(', '))}</td></tr>`;
+  });
+  $('tbl').innerHTML = found.length ? rows : '<tr><td class="muted">No matches</td></tr>';
+  $('status').textContent = `${found.length} match${found.length === 1 ? '' : 'es'} · /${pat}/${flags}`;
+  $('status').style.color = found.length ? 'var(--accent2)' : '';
+}
+['pat', 'flags', 'txt'].forEach(id => $(id).addEventListener('input', run));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText(found.map(m => m[0]).join('\n')).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy matches', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>

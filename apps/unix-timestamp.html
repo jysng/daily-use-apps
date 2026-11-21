@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unix Timestamp Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Unix Timestamp Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert between epoch time and dates</p>
+    <div class="stat"><span class="muted">Current Unix time</span><b id="now"></b></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <strong>Timestamp → Date</strong>
+      <label for="ts">Unix timestamp (seconds or milliseconds)</label>
+      <input id="ts">
+      <div class="row" style="margin-top:8px">
+        <button id="useNow" class="secondary">Now</button>
+        <button id="copy1" class="secondary">Copy</button>
+      </div>
+      <div id="out1" class="output" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <strong>Date → Timestamp</strong>
+      <label for="dt">Local date &amp; time</label>
+      <input id="dt" type="datetime-local" step="1">
+      <label for="free">…or any date string (ISO 8601, RFC 2822)</label>
+      <input id="free" placeholder="2026-01-01T00:00:00Z">
+      <div class="row" style="margin-top:8px"><button id="copy2" class="secondary">Copy</button></div>
+      <div id="out2" class="output" style="margin-top:10px"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function rel(ms) {
+  const diff = (ms - Date.now()) / 1000, a = Math.abs(diff);
+  const units = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
+  for (const [u, s] of units) if (a >= s || u === 'second') {
+    const n = Math.round(a / s);
+    return diff < 0 ? `${n} ${u}${n !== 1 ? 's' : ''} ago` : `in ${n} ${u}${n !== 1 ? 's' : ''}`;
+  }
+}
+function describe(d) {
+  const ms = d.getTime();
+  return [
+    `Local:     ${d.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' })}`,
+    `UTC:       ${d.toUTCString()}`,
+    `ISO 8601:  ${d.toISOString()}`,
+    `Seconds:   ${Math.floor(ms / 1000)}`,
+    `Millis:    ${ms}`,
+    `Relative:  ${rel(ms)}`
+  ].join('\n');
+}
+function fromTs() {
+  const v = $('ts').value.trim();
+  if (!v) { $('out1').textContent = 'Enter a timestamp.'; return; }
+  if (!/^-?\d+(\.\d+)?$/.test(v)) { $('out1').textContent = '✗ Not a number'; return; }
+  let n = parseFloat(v);
+  const unit = Math.abs(n) >= 1e11 ? 'milliseconds' : 'seconds';
+  if (unit === 'seconds') n *= 1000;
+  const d = new Date(n);
+  if (isNaN(d)) { $('out1').textContent = '✗ Timestamp out of range'; return; }
+  $('out1').textContent = `(interpreted as ${unit})\n` + describe(d);
+}
+function fromDate(src) {
+  let d;
+  if (src === 'free') {
+    const v = $('free').value.trim();
+    if (!v) return;
+    d = /^-?\d+$/.test(v) ? new Date(NaN) : new Date(v);
+  } else {
+    if (!$('dt').value) { $('out2').textContent = 'Pick a date.'; return; }
+    d = new Date($('dt').value);
+  }
+  $('out2').textContent = isNaN(d) ? '✗ Could not parse that date' : describe(d);
+}
+function toLocalInput(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function copy(btn, id) {
+  navigator.clipboard.writeText($(id).textContent).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+}
+$('ts').addEventListener('input', fromTs);
+$('dt').addEventListener('input', () => fromDate('dt'));
+$('free').addEventListener('input', () => fromDate('free'));
+$('useNow').onclick = () => { $('ts').value = Math.floor(Date.now() / 1000); fromTs(); };
+$('copy1').onclick = function () { copy(this, 'out1'); };
+$('copy2').onclick = function () { copy(this, 'out2'); };
+const tick = () => $('now').textContent = Math.floor(Date.now() / 1000);
+tick(); setInterval(tick, 1000);
+$('ts').value = Math.floor(Date.now() / 1000); fromTs();
+$('dt').value = toLocalInput(new Date()); fromDate('dt');
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Checker · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Prime Checker</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Check primes and list prime factors</p>
+    <label for="n">Number (whole number up to 9,007,199,254,740,991)</label>
+    <input id="n" value="360" inputmode="numeric" autocomplete="off">
+    <div class="big" id="verdict" style="margin-top:12px">–</div>
+    <div class="output" id="detail"></div>
+  </div>
+  <div class="card">
+    <h3>Primes in a range</h3>
+    <div class="row">
+      <div><label for="lo">From</label><input type="number" id="lo" value="1" min="0"></div>
+      <div><label for="hi">To</label><input type="number" id="hi" value="100" min="0"></div>
+    </div>
+    <p class="muted" id="rangeMsg"></p>
+    <div class="output" id="list"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function factorize(n) {
+  const f = [];
+  for (const p of [2, 3]) while (n % p === 0) { f.push(p); n /= p; }
+  for (let i = 5; i * i <= n; i += 6) {
+    while (n % i === 0) { f.push(i); n /= i; }
+    while (n % (i + 2) === 0) { f.push(i + 2); n /= i + 2; }
+  }
+  if (n > 1) f.push(n);
+  return f;
+}
+const sup = e => String(e).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('');
+function check() {
+  const s = $('n').value.trim().replace(/[,_\s]/g, '');
+  if (!/^\d+$/.test(s)) { $('verdict').textContent = '–'; $('detail').textContent = 'Enter a whole number (0 or greater).'; return; }
+  const n = Number(s);
+  if (!Number.isSafeInteger(n)) { $('verdict').textContent = '–'; $('detail').textContent = 'Number too large (max 9,007,199,254,740,991).'; return; }
+  const ns = n.toLocaleString();
+  if (n < 2) { $('verdict').textContent = `${ns} is neither prime nor composite`; $('detail').textContent = '0 and 1 are not prime by definition.'; return; }
+  const f = factorize(n);
+  if (f.length === 1) {
+    $('verdict').textContent = `✓ ${ns} is prime`; $('verdict').style.color = 'var(--accent2)';
+    $('detail').textContent = `Its only divisors are 1 and ${ns}.`; return;
+  }
+  $('verdict').textContent = `✗ ${ns} is not prime`; $('verdict').style.color = 'var(--danger)';
+  const counts = new Map(); f.forEach(p => counts.set(p, (counts.get(p) || 0) + 1));
+  const exp = [...counts].map(([p, e]) => p.toLocaleString() + (e > 1 ? sup(e) : '')).join(' × ');
+  let divs = 1; counts.forEach(e => divs *= e + 1);
+  let out = `Prime factorization: ${exp}\nFactors: ${f.map(x => x.toLocaleString()).join(' × ')}\nNumber of divisors: ${divs.toLocaleString()}`;
+  if (divs <= 200) {
+    let ds = [1];
+    counts.forEach((e, p) => { const nx = []; ds.forEach(d => { let m = 1; for (let k = 0; k <= e; k++) { nx.push(d * m); m *= p; } }); ds = nx; });
+    out += `\nDivisors: ${ds.sort((a, b) => a - b).map(x => x.toLocaleString()).join(', ')}`;
+  }
+  $('detail').textContent = out;
+}
+function range() {
+  const lo = Math.max(0, Math.ceil(Number($('lo').value))), hi = Math.floor(Number($('hi').value));
+  if ($('lo').value === '' || $('hi').value === '' || !isFinite(lo) || !isFinite(hi)) { $('rangeMsg').textContent = 'Enter both bounds.'; $('list').textContent = ''; return; }
+  if (hi < lo) { $('rangeMsg').textContent = '"To" must be at least "From".'; $('list').textContent = ''; return; }
+  if (hi > 10000000 || hi - lo > 1000000) { $('rangeMsg').textContent = 'Range too big (max span 1,000,000, max value 10,000,000).'; $('list').textContent = ''; return; }
+  const sieve = new Uint8Array(hi + 1); const out = [];
+  for (let i = 2; i <= hi; i++) {
+    if (sieve[i]) continue;
+    if (i >= lo) out.push(i);
+    for (let j = i * i; j <= hi; j += i) sieve[j] = 1;
+  }
+  $('rangeMsg').textContent = `${out.length.toLocaleString()} prime${out.length === 1 ? '' : 's'} between ${lo.toLocaleString()} and ${hi.toLocaleString()}` + (out.length > 2000 ? ' (showing first 2,000)' : '');
+  $('list').textContent = out.slice(0, 2000).join(', ') || 'None';
+}
+$('n').addEventListener('input', check);
+['lo', 'hi'].forEach(id => $(id).addEventListener('input', range));
+check(); range();
+</script>
+</body>
+</html>

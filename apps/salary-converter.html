@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salary Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Salary Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Hourly, daily, weekly, monthly and annual pay</p>
+    <div class="row">
+      <div><label for="amt">Pay amount</label><input type="number" id="amt" value="65000" min="0" step="0.01"></div>
+      <div><label for="per">Per</label><select id="per"><option value="hour">Hour</option><option value="day">Day</option><option value="week">Week</option><option value="biweek">2 weeks</option><option value="semimonth">Half-month</option><option value="month">Month</option><option value="year" selected>Year</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="hpd">Hours per day</label><input type="number" id="hpd" value="8" min="0" max="24" step="0.25"></div>
+      <div><label for="dpw">Days per week</label><input type="number" id="dpw" value="5" min="0" max="7" step="0.5"></div>
+      <div><label for="vac">Unpaid weeks off / year</label><input type="number" id="vac" value="0" min="0" max="52" step="1"></div>
+    </div>
+    <p class="muted" id="msg"></p>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Period</th><th>Pay</th></tr></thead>
+      <tbody id="out"></tbody>
+    </table>
+    <p class="muted" id="note"></p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const LABELS = { hour: 'Hourly', day: 'Daily', week: 'Weekly', biweek: 'Bi-weekly', semimonth: 'Semi-monthly', month: 'Monthly', year: 'Annual' };
+function calc() {
+  const amt = parseFloat($('amt').value), hpd = parseFloat($('hpd').value), dpw = parseFloat($('dpw').value), vac = parseFloat($('vac').value) || 0;
+  let err = '';
+  if (!(amt >= 0)) err = 'Enter a valid pay amount.';
+  else if (!(hpd > 0 && hpd <= 24)) err = 'Hours per day must be between 0 and 24.';
+  else if (!(dpw > 0 && dpw <= 7)) err = 'Days per week must be between 0 and 7.';
+  else if (!(vac >= 0 && vac < 52)) err = 'Unpaid weeks must be between 0 and 51.';
+  $('msg').textContent = err;
+  if (err) { $('out').innerHTML = ''; $('note').textContent = ''; return; }
+  const weeks = 52 - vac;
+  // hours worked in each period; annual figure drives everything
+  const hoursPerYear = hpd * dpw * weeks;
+  const perYear = { hour: hoursPerYear, day: dpw * weeks, week: weeks, biweek: weeks / 2, semimonth: 24, month: 12, year: 1 };
+  const annual = amt * perYear[$('per').value];
+  $('out').innerHTML = Object.keys(LABELS).map(k =>
+    `<tr${k === $('per').value ? ' style="font-weight:700"' : ''}><td>${LABELS[k]}</td><td>${money(annual / perYear[k])}</td></tr>`).join('');
+  $('note').textContent = `Based on ${hoursPerYear.toLocaleString(undefined, { maximumFractionDigits: 1 })} working hours across ${weeks} paid weeks per year. Figures are gross (before tax).`;
+}
+['amt', 'per', 'hpd', 'dpw', 'vac'].forEach(id => $(id).addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

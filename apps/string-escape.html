@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>String Escaper · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>String Escaper</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Escape and unescape strings for JSON, JS, HTML and more</p>
+    <div class="row">
+      <div><label for="fmt">Format</label>
+        <select id="fmt">
+          <option value="json">JSON string</option>
+          <option value="js">JavaScript string</option>
+          <option value="html">HTML</option>
+          <option value="xml">XML</option>
+          <option value="url">URL component</option>
+          <option value="csv">CSV field</option>
+          <option value="sql">SQL string</option>
+          <option value="regex">Regular expression</option>
+          <option value="unicode">Unicode \uXXXX</option>
+        </select></div>
+      <div><label for="dir">Direction</label>
+        <select id="dir"><option value="esc">Escape</option><option value="unesc">Unescape</option></select></div>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">She said "Hello" & waved.
+	Path: C:\Users\me
+<b>Ünïcode ✓</b></textarea></div>
+      <div><label for="out">Output</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <p class="muted" id="err"></p>
+    <div class="row">
+      <button id="copy" style="flex:0 0 auto">Copy output</button>
+      <button class="secondary" id="swap" style="flex:0 0 auto">⇄ Swap (output → input)</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const jsEsc = (s, q) => s.replace(/[\\'"`\n\r\t\b\f\v\0\u2028\u2029]/g, c => {
+  const m = { '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f', '\v': '\\v', '\0': '\\0', '\u2028': '\\u2028', '\u2029': '\\u2029' };
+  if (m[c]) return m[c];
+  return c === q ? '\\' + c : c;
+});
+function jsUnesc(s){
+  return s.replace(/\\(u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([0-7]{1,3})|[\s\S])/g, (m, all, cp, u, x, oct) => {
+    if (cp) return String.fromCodePoint(parseInt(cp, 16));
+    if (u) return String.fromCharCode(parseInt(u, 16));
+    if (x) return String.fromCharCode(parseInt(x, 16));
+    if (oct) return String.fromCharCode(parseInt(oct, 8));
+    return { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v' }[all] ?? all;
+  });
+}
+const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function htmlUnesc(s){ const t = document.createElement('textarea'); t.innerHTML = s; return t.value; }
+const F = {
+  json: [s => JSON.stringify(s).slice(1, -1), s => JSON.parse('"' + s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/(?<!\\)((?:\\\\)*)"/g, '$1\\"') + '"')],
+  js: [s => jsEsc(s, "'"), jsUnesc],
+  html: [s => s.replace(/[&<>"']/g, c => ENT[c]), htmlUnesc],
+  xml: [s => s.replace(/[&<>"']/g, c => ({ ...ENT, "'": '&apos;' })[c]), s => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (m, e) => {
+    const k = e.toLowerCase(); if (k[0] === '#') return String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10));
+    return { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[k]; })],
+  url: [encodeURIComponent, s => decodeURIComponent(s.replace(/\+/g, ' '))],
+  csv: [s => /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s, s => /^".*"$/s.test(s) ? s.slice(1, -1).replace(/""/g, '"') : s],
+  sql: [s => s.replace(/'/g, "''"), s => s.replace(/''/g, "'")],
+  regex: [s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'), s => s.replace(/\\([.*+?^${}()|[\]\\\/])/g, '$1')],
+  unicode: [s => Array.from(s).map(c => { const cp = c.codePointAt(0); if (cp < 128) return c;
+      return cp > 0xffff ? c.split('').map(h => '\\u' + h.charCodeAt(0).toString(16).padStart(4, '0')).join('') : '\\u' + cp.toString(16).padStart(4, '0'); }).join(''),
+    s => s.replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})/gi, (m, a, b) => a ? String.fromCodePoint(parseInt(a, 16)) : String.fromCharCode(parseInt(b, 16)))]
+};
+function update(){
+  const f = F[$('fmt').value][$('dir').value === 'esc' ? 0 : 1];
+  try { $('out').value = f($('in').value); $('err').textContent = ''; }
+  catch (e) { $('out').value = ''; $('err').textContent = 'Could not ' + ($('dir').value === 'esc' ? 'escape' : 'unescape') + ': ' + e.message; }
+}
+['in', 'fmt', 'dir'].forEach(id => $(id).addEventListener('input', update));
+$('swap').onclick = () => { $('in').value = $('out').value; $('dir').value = $('dir').value === 'esc' ? 'unesc' : 'esc'; update(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy output', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

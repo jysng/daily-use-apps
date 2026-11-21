@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image to Base64 · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Image to Base64</h1></header>
+<main>
+  <div class="card" id="drop">
+    <p class="muted">Convert images to data URIs</p>
+    <label for="file">Choose an image (or drop one anywhere on this card)</label>
+    <input type="file" id="file" accept="image/*">
+    <div class="row" style="margin-top:12px;align-items:flex-start">
+      <div style="flex:0 0 auto;text-align:center"><img id="prev" alt="preview" style="max-width:220px;max-height:220px;border-radius:8px;border:1px solid var(--border)"></div>
+      <div><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">
+        <div class="stat"><span class="muted">Type</span><b id="type">–</b></div>
+        <div class="stat"><span class="muted">Dimensions</span><b id="dim">–</b></div>
+        <div class="stat"><span class="muted">File size</span><b id="size">–</b></div>
+        <div class="stat"><span class="muted">Base64 size</span><b id="bsize">–</b></div>
+      </div></div>
+    </div>
+    <label for="mode">Output format</label>
+    <select id="mode"><option value="uri">Data URI</option><option value="raw">Raw Base64</option><option value="img">HTML &lt;img&gt; tag</option><option value="css">CSS background</option></select>
+    <label>Result</label>
+    <textarea id="out" readonly></textarea>
+    <div class="row" style="margin-top:10px"><button id="copy">Copy</button><span class="muted" id="msg"></span></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let uri = '', fname = 'image';
+const kb = n => n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
+function show(dataUri, size, name) {
+  uri = dataUri; fname = name;
+  $('prev').src = uri;
+  $('type').textContent = (uri.match(/^data:([^;,]+)/) || [, '?'])[1];
+  $('size').textContent = kb(size);
+  $('bsize').textContent = kb(uri.length);
+  $('prev').onload = () => $('dim').textContent = $('prev').naturalWidth + '×' + $('prev').naturalHeight;
+  render();
+}
+function render() {
+  if (!uri) return;
+  const raw = uri.slice(uri.indexOf(',') + 1), alt = fname.replace(/["<>&]/g, '');
+  $('out').value = { uri, raw, img: `<img src="${uri}" alt="${alt}">`, css: `background-image: url("${uri}");` }[$('mode').value];
+}
+function load(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { $('msg').textContent = 'That is not an image file.'; return; }
+  const r = new FileReader();
+  r.onload = () => { $('msg').textContent = ''; show(r.result, file.size, file.name); };
+  r.onerror = () => $('msg').textContent = 'Could not read file.';
+  r.readAsDataURL(file);
+}
+$('file').onchange = e => load(e.target.files[0]);
+const d = $('drop');
+d.ondragover = e => { e.preventDefault(); d.style.outline = '2px dashed var(--accent)'; };
+d.ondragleave = () => d.style.outline = '';
+d.ondrop = e => { e.preventDefault(); d.style.outline = ''; load(e.dataTransfer.files[0]); };
+$('mode').onchange = render;
+$('copy').onclick = () => {
+  if (!$('out').value) return;
+  if (!navigator.clipboard) { $('out').select(); $('msg').textContent = 'Select & copy manually'; return; }
+  navigator.clipboard.writeText($('out').value).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+};
+(function demo() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 64, 64); g.addColorStop(0, '#6c8cff'); g.addColorStop(1, '#4fd1c5');
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 30px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('B', 32, 34);
+  const u = c.toDataURL('image/png'); show(u, Math.round((u.length - 22) * 3 / 4), 'demo.png');
+})();
+</script>
+</body>
+</html>

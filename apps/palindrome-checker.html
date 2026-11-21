@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palindrome Checker · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Palindrome Checker</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Check whether text reads the same backwards</p>
+    <label for="in">Text</label>
+    <input id="in" value="A man, a plan, a canal: Panama!">
+    <div class="row">
+      <label><input type="checkbox" id="ci" checked> Ignore case</label>
+      <label><input type="checkbox" id="punct" checked> Ignore spaces &amp; punctuation</label>
+      <label><input type="checkbox" id="acc" checked> Ignore accents</label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="secondary" data-ex="Was it a car or a cat I saw?">Example 1</button>
+      <button class="secondary" data-ex="Never odd or even">Example 2</button>
+      <button class="secondary" data-ex="Hello world">Not a palindrome</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="big" id="result"></div>
+    <p class="muted" style="text-align:center" id="detail"></p>
+    <label>Normalized</label><div class="output" id="norm"></div>
+    <label>Reversed</label><div class="output" id="rev"></div>
+  </div>
+  <div class="card">
+    <label>Longest palindromic substring</label>
+    <div class="output" id="longest"></div>
+    <label>Palindromic words found (3+ letters)</label>
+    <div class="output" id="words"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function normalize(s){
+  if ($('acc').checked) s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if ($('ci').checked) s = s.toLowerCase();
+  if ($('punct').checked) s = s.replace(/[^\p{L}\p{N}]/gu, '');
+  return s;
+}
+function longestPal(a){
+  let best = [0, 0];
+  for (let c = 0; c < a.length; c++) {
+    for (const [l0, r0] of [[c, c], [c, c + 1]]) {
+      let l = l0, r = r0;
+      while (l >= 0 && r < a.length && a[l] === a[r]) { l--; r++; }
+      if (r - l - 1 > best[1] - best[0]) best = [l + 1, r];
+    }
+  }
+  return a.slice(best[0], best[1]).join('');
+}
+function update(){
+  const raw = $('in').value;
+  const n = Array.from(normalize(raw));
+  const r = n.slice().reverse();
+  $('norm').textContent = n.join('') || '(empty)';
+  $('rev').textContent = r.join('') || '(empty)';
+  if (!n.length) {
+    $('result').textContent = '—'; $('result').style.color = '';
+    $('detail').textContent = 'Type something to check.';
+  } else {
+    const ok = n.join('') === r.join('');
+    $('result').textContent = ok ? '✓ Palindrome' : '✗ Not a palindrome';
+    $('result').style.color = ok ? 'var(--accent2)' : 'var(--danger)';
+    let i = 0; while (i < n.length && n[i] === r[i]) i++;
+    $('detail').textContent = ok ? `${n.length} characters compared — reads the same both ways.` : `First mismatch at position ${i + 1}: “${n[i]}” vs “${r[i]}”.`;
+  }
+  $('longest').textContent = n.length > 3000 ? '(text too long)' : (longestPal(n) || '(none)');
+  const words = [...new Set((raw.match(/[\p{L}\p{N}]+/gu) || []).map(w => normalize(w)).filter(w => w.length >= 3 && w === Array.from(w).reverse().join('')))];
+  $('words').textContent = words.length ? words.join(', ') : '(none)';
+}
+['in', 'ci', 'punct', 'acc'].forEach(id => $(id).addEventListener('input', update));
+document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { $('in').value = b.dataset.ex; update(); });
+update();
+</script>
+</body>
+</html>

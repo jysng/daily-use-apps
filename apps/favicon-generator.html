@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Favicon Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Favicon Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Make a favicon from text or emoji</p>
+    <div class="row">
+      <div><label for="txt">Text or emoji (1–3 chars works best)</label><input id="txt" value="⚡" maxlength="6"></div>
+      <div><label for="shape">Shape</label><select id="shape"><option value="rounded">Rounded</option><option value="square">Square</option><option value="circle">Circle</option><option value="none">Transparent</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="bg">Background</label><input type="color" id="bg" value="#6c8cff"></div>
+      <div><label for="fg">Text color</label><input type="color" id="fg" value="#ffffff"></div>
+      <div><label for="size">Glyph size: <span id="sv">70</span>%</label><input type="range" id="size" min="30" max="100" value="70" style="width:100%"></div>
+      <div><label for="font">Font</label><select id="font"><option value="system-ui">System sans</option><option value="Georgia,serif">Serif</option><option value="ui-monospace,Menlo,monospace">Monospace</option></select></div>
+    </div>
+    <label><input type="checkbox" id="bold" checked> Bold</label>
+  </div>
+  <div class="card">
+    <div class="row" id="previews" style="align-items:flex-end"></div>
+    <div class="row" style="margin-top:14px">
+      <select id="dlSize"><option>16</option><option>32</option><option>48</option><option>180</option><option>192</option><option selected>512</option></select>
+      <button id="dl">Download PNG</button><button class="secondary" id="tab">Use as this tab's icon</button>
+    </div>
+    <label>HTML snippet</label>
+    <div class="output" id="html"></div>
+    <div class="row" style="margin-top:10px"><button id="copy">Copy HTML</button><span class="muted" id="msg"></span></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), SIZES = [16, 32, 48, 64, 128];
+function render(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  const shape = $('shape').value, r = size * 0.2;
+  x.fillStyle = $('bg').value; x.beginPath();
+  if (shape === 'circle') x.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  else if (shape === 'rounded') { x.moveTo(r, 0); x.arcTo(size, 0, size, size, r); x.arcTo(size, size, 0, size, r); x.arcTo(0, size, 0, 0, r); x.arcTo(0, 0, size, 0, r); }
+  else if (shape === 'square') x.rect(0, 0, size, size);
+  x.fill();
+  const t = $('txt').value.trim() || '?';
+  let fs = size * $('size').value / 100;
+  x.font = `${$('bold').checked ? 'bold ' : ''}${fs}px ${$('font').value}`;
+  const w = x.measureText(t).width; if (w > size * 0.92) { fs *= size * 0.92 / w; x.font = `${$('bold').checked ? 'bold ' : ''}${fs}px ${$('font').value}`; }
+  x.fillStyle = $('fg').value; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(t, size / 2, size / 2 + fs * 0.06);
+  return c;
+}
+function update() {
+  $('sv').textContent = $('size').value;
+  const p = $('previews'); p.innerHTML = '';
+  SIZES.forEach(s => {
+    const wrap = document.createElement('div'); wrap.style.cssText = 'flex:0 0 auto;text-align:center';
+    const c = render(s); c.style.cssText = `width:${s}px;height:${s}px;image-rendering:${s < 48 ? 'pixelated' : 'auto'}`;
+    const l = document.createElement('div'); l.className = 'muted'; l.style.fontSize = '.8rem'; l.textContent = s + 'px';
+    wrap.append(c, l); p.appendChild(wrap);
+  });
+  $('html').textContent = '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png">';
+}
+document.querySelectorAll('input,select:not(#dlSize)').forEach(el => el.addEventListener('input', update));
+$('dl').onclick = () => {
+  const s = +$('dlSize').value;
+  render(s).toBlob(b => {
+    if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `favicon-${s}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+};
+$('tab').onclick = () => {
+  let l = document.querySelector('link[rel=icon]');
+  if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); }
+  l.href = render(64).toDataURL('image/png'); $('msg').textContent = 'Tab icon updated';
+};
+$('copy').onclick = () => {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText($('html').textContent).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+};
+update();
+</script>
+</body>
+</html>

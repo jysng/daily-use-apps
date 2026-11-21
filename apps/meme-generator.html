@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Meme Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Add top and bottom text to an image</p>
+    <label for="file">Choose an image (or drop on the preview)</label>
+    <input type="file" id="file" accept="image/*">
+    <div class="row">
+      <div><label for="top">Top text</label><input id="top" value="WHEN THE CODE WORKS"></div>
+      <div><label for="bottom">Bottom text</label><input id="bottom" value="ON THE FIRST TRY"></div>
+    </div>
+    <div class="row">
+      <div><label for="size">Text size: <span id="sv">10</span>%</label><input type="range" id="size" min="4" max="20" value="10" style="width:100%"></div>
+      <div style="flex:0 0 80px"><label for="fill">Fill</label><input type="color" id="fill" value="#ffffff"></div>
+      <div style="flex:0 0 80px"><label for="stroke">Outline</label><input type="color" id="stroke" value="#000000"></div>
+      <div><label for="font">Font</label><select id="font"><option value="Impact,'Arial Black',sans-serif">Impact</option><option value="'Arial Black',Arial,sans-serif">Arial Black</option><option value="'Comic Sans MS',cursive">Comic Sans</option><option value="Georgia,serif">Serif</option></select></div>
+    </div>
+    <label><input type="checkbox" id="upper" checked> UPPERCASE</label>
+    <div class="row" style="margin-top:12px"><button id="dl">Download PNG</button><span class="muted" id="msg"></span></div>
+  </div>
+  <div class="card" id="drop" style="text-align:center"><canvas id="cv"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+let img = null;
+function wrap(text, maxW) {
+  const words = text.split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+  if (cur) lines.push(cur); return lines;
+}
+function drawText(text, top) {
+  if (!text.trim()) return;
+  if ($('upper').checked) text = text.toUpperCase();
+  let fs = Math.max(10, cv.height * $('size').value / 100), lines;
+  for (let i = 0; i < 20; i++) {
+    ctx.font = `bold ${fs}px ${$('font').value}`; lines = wrap(text, cv.width * .94);
+    if (lines.every(l => ctx.measureText(l).width <= cv.width * .96) && lines.length * fs * 1.1 < cv.height * .45) break; fs *= .9;
+  }
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, fs / 8);
+  ctx.strokeStyle = $('stroke').value; ctx.fillStyle = $('fill').value;
+  const lh = fs * 1.1, pad = cv.height * .03;
+  lines.forEach((l, i) => {
+    let y; if (top) { ctx.textBaseline = 'top'; y = pad + i * lh; } else { ctx.textBaseline = 'bottom'; y = cv.height - pad - (lines.length - 1 - i) * lh; }
+    ctx.strokeText(l, cv.width / 2, y); ctx.fillText(l, cv.width / 2, y);
+  });
+}
+function render() {
+  $('sv').textContent = $('size').value;
+  if (!img) return;
+  const s = Math.min(1, 1200 / Math.max(img.width, img.height));
+  cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  drawText($('top').value, true); drawText($('bottom').value, false);
+}
+function load(file) {
+  if (!file || !file.type.startsWith('image/')) { $('msg').textContent = 'Please choose an image file.'; return; }
+  const url = URL.createObjectURL(file), i = new Image();
+  i.onload = () => { img = i; $('msg').textContent = ''; render(); };
+  i.onerror = () => $('msg').textContent = 'Could not load that image.';
+  i.src = url;
+}
+$('file').onchange = e => load(e.target.files[0]);
+const d = $('drop');
+d.ondragover = e => { e.preventDefault(); d.style.outline = '2px dashed var(--accent)'; };
+d.ondragleave = () => d.style.outline = '';
+d.ondrop = e => { e.preventDefault(); d.style.outline = ''; load(e.dataTransfer.files[0]); };
+document.querySelectorAll('input:not([type=file]),select').forEach(el => el.addEventListener('input', render));
+$('dl').onclick = () => { if (!img) return; render(); cv.toBlob(b => {
+  if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'meme.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}, 'image/png'); };
+(function demo() {
+  const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d');
+  const g = x.createRadialGradient(400, 300, 50, 400, 300, 500); g.addColorStop(0, '#4fd1c5'); g.addColorStop(1, '#2c3e8f');
+  x.fillStyle = g; x.fillRect(0, 0, 800, 600);
+  x.fillStyle = '#ffd166'; x.beginPath(); x.arc(400, 310, 150, 0, 7); x.fill();
+  x.fillStyle = '#222'; x.beginPath(); x.arc(345, 270, 18, 0, 7); x.arc(455, 270, 18, 0, 7); x.fill();
+  x.strokeStyle = '#222'; x.lineWidth = 12; x.lineCap = 'round'; x.beginPath(); x.arc(400, 320, 80, .15 * Math.PI, .85 * Math.PI); x.stroke();
+  img = c; render();
+})();
+</script>
+</body>
+</html>

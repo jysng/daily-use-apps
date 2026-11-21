@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit Tracker · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.cell{width:34px;height:34px;padding:0;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--text)}
+.cell.on{background:var(--accent2);color:#000;border-color:transparent}
+.today{color:var(--accent)}
+th,td{text-align:center}th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Habit Tracker</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Track daily habits across the week</p>
+    <form id="addForm" class="row">
+      <input id="newHabit" placeholder="New habit, e.g. Read 20 minutes" maxlength="80" autocomplete="off">
+      <button type="submit" style="flex:0 0 auto">Add habit</button>
+    </form>
+    <div class="row" style="margin-top:12px">
+      <button class="secondary" id="prev" style="flex:0 0 auto">← Prev week</button>
+      <strong id="weekLabel" style="text-align:center"></strong>
+      <button class="secondary" id="next" style="flex:0 0 auto">Next week →</button>
+    </div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table><thead id="head"></thead><tbody id="body"></tbody></table>
+  </div>
+</main>
+<script>
+const KEY = 'ua-habit-tracker';
+let data, weekOffset = 0;
+try { data = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!data || !Array.isArray(data.habits)) data = { habits: [{ id: 1, name: 'Drink 8 glasses of water', days: {} }, { id: 2, name: 'Exercise', days: {} }, { id: 3, name: 'Read', days: {} }] };
+data.habits.forEach(h => { if (!h.days || typeof h.days !== 'object') h.days = {}; });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
+const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function weekDays() {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + weekOffset * 7);
+  return Array.from({ length: 7 }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return x; });
+}
+function streak(h) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (!h.days[key(d)]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (h.days[key(d)] && n < 10000) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function render() {
+  const days = weekDays(), todayKey = key(new Date());
+  const f = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  document.getElementById('weekLabel').textContent = f.format(days[0]) + ' – ' + f.format(days[6]);
+  document.getElementById('head').innerHTML = '<tr><th>Habit</th>' + days.map(d =>
+    '<th class="' + (key(d) === todayKey ? 'today' : '') + '">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '<br><small>' + d.getDate() + '</small></th>').join('') +
+    '<th>Week</th><th>Streak</th><th></th></tr>';
+  document.getElementById('body').innerHTML = data.habits.length ? data.habits.map(h => {
+    const count = days.filter(d => h.days[key(d)]).length;
+    return '<tr data-id="' + h.id + '"><td>' + esc(h.name) + '</td>' + days.map(d => {
+      const k = key(d), on = !!h.days[k];
+      return '<td><button class="cell' + (on ? ' on' : '') + '" data-day="' + k + '" aria-pressed="' + on + '" aria-label="' + esc(h.name) + ' ' + k + '">' + (on ? '✓' : '') + '</button></td>';
+    }).join('') + '<td>' + count + '/7</td><td>🔥 ' + streak(h) + '</td>' +
+      '<td><button class="secondary" data-del="1" style="padding:2px 8px" aria-label="Delete habit">✕</button></td></tr>';
+  }).join('') : '<tr><td colspan="11" class="muted">No habits yet — add one above.</td></tr>';
+}
+document.getElementById('body').addEventListener('click', e => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const h = data.habits.find(x => String(x.id) === tr.dataset.id); if (!h) return;
+  const day = e.target.dataset.day;
+  if (day) { if (h.days[day]) delete h.days[day]; else h.days[day] = true; save(); render(); }
+  else if (e.target.dataset.del && confirm('Delete habit "' + h.name + '"?')) { data.habits = data.habits.filter(x => x !== h); save(); render(); }
+});
+document.getElementById('addForm').onsubmit = e => {
+  e.preventDefault();
+  const inp = document.getElementById('newHabit'), name = inp.value.trim();
+  if (!name) return;
+  data.habits.push({ id: Date.now(), name, days: {} }); inp.value = ''; save(); render();
+};
+document.getElementById('prev').onclick = () => { weekOffset--; render(); };
+document.getElementById('next').onclick = () => { weekOffset++; render(); };
+render();
+</script>
+</body>
+</html>

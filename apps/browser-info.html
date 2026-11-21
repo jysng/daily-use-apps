@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser Info · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Browser Info</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">See your user agent, screen, and browser capabilities</p>
+    <p class="muted" style="font-size:.85rem">Everything is read locally. Nothing is sent anywhere.</p>
+    <div class="row"><strong>User agent</strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy full report</button></div>
+    <div id="ua" class="output" style="margin-top:8px"></div>
+  </div>
+  <div class="grid2" id="stats"></div>
+  <div class="card"><strong>Details</strong><table id="info"></table></div>
+  <div class="card"><strong>Capabilities</strong><table id="caps"></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safe = fn => { try { const v = fn(); return v === undefined || v === null || v === '' ? 'n/a' : v; } catch (e) { return 'n/a'; } };
+function guessBrowser(ua) {
+  const tests = [[/Edg\/([\d.]+)/, 'Edge'], [/OPR\/([\d.]+)/, 'Opera'], [/Firefox\/([\d.]+)/, 'Firefox'], [/Chrome\/([\d.]+)/, 'Chrome'], [/Version\/([\d.]+).*Safari/, 'Safari']];
+  for (const [re, n] of tests) { const m = re.exec(ua); if (m) return `${n} ${m[1].split('.')[0]}`; }
+  return 'Unknown';
+}
+function guessOS(ua) {
+  if (/Windows NT/.test(ua)) return 'Windows';
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+  if (/Mac OS X/.test(ua)) return 'macOS';
+  if (/Android/.test(ua)) return 'Android';
+  if (/CrOS/.test(ua)) return 'ChromeOS';
+  if (/Linux/.test(ua)) return 'Linux';
+  return 'Unknown';
+}
+let report = [];
+function render() {
+  const n = navigator, ua = n.userAgent;
+  $('ua').textContent = ua;
+  const stats = [
+    ['Browser', guessBrowser(ua)], ['OS', guessOS(ua)],
+    ['Viewport', `${innerWidth} × ${innerHeight}`], ['Screen', `${screen.width} × ${screen.height}`]
+  ];
+  $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join('');
+  const info = [
+    ['Language(s)', safe(() => (n.languages || [n.language]).join(', '))],
+    ['Time zone', safe(() => Intl.DateTimeFormat().resolvedOptions().timeZone)],
+    ['Local time', new Date().toString()],
+    ['Device pixel ratio', safe(() => devicePixelRatio)],
+    ['Color depth', safe(() => screen.colorDepth + '-bit')],
+    ['Available screen', safe(() => `${screen.availWidth} × ${screen.availHeight}`)],
+    ['Orientation', safe(() => screen.orientation.type)],
+    ['CPU cores', safe(() => n.hardwareConcurrency)],
+    ['Device memory', safe(() => n.deviceMemory && n.deviceMemory + ' GB (approx.)')],
+    ['Platform', safe(() => (n.userAgentData && n.userAgentData.platform) || n.platform)],
+    ['Online', safe(() => n.onLine ? 'Yes' : 'No')],
+    ['Connection', safe(() => n.connection && `${n.connection.effectiveType}, ~${n.connection.downlink} Mbps`)],
+    ['Touch points', safe(() => n.maxTouchPoints)],
+    ['Color scheme', matchMedia('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light'],
+    ['Reduced motion', matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Yes' : 'No'],
+    ['Do Not Track', safe(() => n.doNotTrack)],
+    ['Referrer', safe(() => document.referrer)]
+  ];
+  const canvasOk = (() => { try { return !!document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
+  const webgl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
+  const ls = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return true; } catch (e) { return false; } })();
+  const caps = [
+    ['Cookies enabled', n.cookieEnabled], ['localStorage', ls], ['IndexedDB', 'indexedDB' in window],
+    ['Service Workers', 'serviceWorker' in n], ['Web Crypto (subtle)', !!(window.crypto && crypto.subtle)],
+    ['Clipboard API', !!n.clipboard], ['Geolocation', 'geolocation' in n], ['Notifications', 'Notification' in window],
+    ['WebSockets', 'WebSocket' in window], ['WebRTC', 'RTCPeerConnection' in window], ['Canvas 2D', canvasOk],
+    ['WebGL', webgl], ['WebGPU', 'gpu' in n], ['Web Audio', 'AudioContext' in window || 'webkitAudioContext' in window],
+    ['Speech synthesis', 'speechSynthesis' in window], ['Web Share', 'share' in n], ['Vibration', 'vibrate' in n],
+    ['Bluetooth', 'bluetooth' in n], ['WebAssembly', typeof WebAssembly === 'object'], ['Secure context', window.isSecureContext]
+  ];
+  $('info').innerHTML = info.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('');
+  $('caps').innerHTML = caps.map(([k, v]) => `<tr><td>${k}</td><td style="color:${v ? 'var(--accent2)' : 'var(--danger)'}">${v ? '✓ Yes' : '✗ No'}</td></tr>`).join('');
+  report = ['User agent: ' + ua, ...stats.map(([k, v]) => `${k}: ${v}`), ...info.map(([k, v]) => `${k}: ${v}`), ...caps.map(([k, v]) => `${k}: ${v ? 'yes' : 'no'}`)];
+}
+addEventListener('resize', render);
+$('copy').onclick = function () {
+  navigator.clipboard.writeText(report.join('\n')).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy full report', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+render();
+</script>
+</body>
+</html>

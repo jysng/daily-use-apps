@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UUID Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>UUID Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Generate random v4 UUIDs in bulk</p>
+    <div class="row">
+      <div><label for="count">How many (1–1000)</label><input id="count" type="number" min="1" max="1000" value="5"></div>
+      <div><label for="fmt">Format</label>
+        <select id="fmt">
+          <option value="std">Standard (lowercase)</option>
+          <option value="upper">UPPERCASE</option>
+          <option value="nodash">No dashes</option>
+          <option value="braces">{Braces}</option>
+          <option value="quoted">"Quoted",</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="gen">Generate</button>
+      <button id="copy" class="secondary">Copy all</button>
+    </div>
+    <p id="status" class="muted"></p>
+  </div>
+  <div class="card">
+    <div id="out" class="output"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function uuid4() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+function fmt(u, f) {
+  switch (f) {
+    case 'upper': return u.toUpperCase();
+    case 'nodash': return u.replace(/-/g, '');
+    case 'braces': return `{${u}}`;
+    case 'quoted': return `"${u}",`;
+    default: return u;
+  }
+}
+function gen() {
+  let n = parseInt($('count').value, 10);
+  if (!Number.isFinite(n) || n < 1) { $('status').textContent = 'Enter a number from 1 to 1000.'; $('status').style.color = 'var(--danger)'; return; }
+  if (n > 1000) { n = 1000; $('count').value = 1000; }
+  const f = $('fmt').value, list = [];
+  for (let i = 0; i < n; i++) list.push(fmt(uuid4(), f));
+  $('out').textContent = list.join('\n');
+  $('status').textContent = `Generated ${n} UUID${n > 1 ? 's' : ''}.`;
+  $('status').style.color = '';
+}
+$('gen').onclick = gen;
+$('fmt').addEventListener('change', gen);
+$('count').addEventListener('change', gen);
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy all', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+gen();
+</script>
+</body>
+</html>

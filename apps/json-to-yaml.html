@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON to YAML · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>JSON to YAML</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert JSON into YAML</p>
+    <label for="inp">JSON</label>
+    <textarea id="inp">{
+  "name": "my-app",
+  "version": "1.0.0",
+  "private": true,
+  "port": 8080,
+  "description": "Line one\nLine two",
+  "tags": ["web", "api", "yes"],
+  "database": {"host": "localhost", "user": null, "options": {"ssl": false, "pool": 10}},
+  "servers": [{"name": "alpha", "ip": "10.0.0.1"}, {"name": "beta: test", "ip": "10.0.0.2"}],
+  "empty": {}, "none": []
+}</textarea>
+    <div class="row" style="margin-top:10px">
+      <div><label for="indent">Indent</label><select id="indent"><option value="2">2 spaces</option><option value="4">4 spaces</option></select></div>
+      <label style="margin:0"><input type="checkbox" id="doc"> Start with ---</label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted"></strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <div id="out" class="output" style="margin-top:8px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const RESERVED = /^(true|false|yes|no|on|off|y|n|null|~)$/i;
+function scalar(v) {
+  if (v === null) return 'null';
+  if (typeof v === 'boolean' || typeof v === 'number') return String(v);
+  const s = String(v);
+  const needsQuote = s === '' || RESERVED.test(s) || /^[-+]?(\d|\.\d)/.test(s) || /^[\s\-?:,\[\]{}#&*!|>'"%@`]/.test(s) ||
+    /[:#]\s|\s#|:$/.test(s) || /\s$/.test(s) || /[\u0000-\u001f]/.test(s);
+  return needsQuote ? JSON.stringify(s) : s;
+}
+function toYaml(v, ind, level) {
+  const pad = ' '.repeat(ind * level);
+  if (Array.isArray(v)) {
+    if (!v.length) return '[]';
+    return v.map(item => {
+      if (item && typeof item === 'object' && (Array.isArray(item) ? item.length : Object.keys(item).length)) {
+        const inner = toYaml(item, ind, level + 1);
+        return `${pad}-${' '.repeat(ind - 1)}${inner.slice(pad.length + ind)}`;
+      }
+      return `${pad}- ${block(item, ind, level + 1)}`;
+    }).join('\n');
+  }
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v);
+    if (!keys.length) return '{}';
+    return keys.map(k => {
+      const val = v[k], key = scalar(k);
+      if (val && typeof val === 'object' && (Array.isArray(val) ? val.length : Object.keys(val).length))
+        return `${pad}${key}:\n${toYaml(val, ind, level + (Array.isArray(val) ? 0 : 1))}`;
+      return `${pad}${key}: ${block(val, ind, level + 1)}`;
+    }).join('\n');
+  }
+  return scalar(v);
+}
+function block(v, ind, level) {
+  if (typeof v === 'string' && v.includes('\n') && !/[\u0000-\u0009\u000b-\u001f]/.test(v)) {
+    const pad = ' '.repeat(ind * level);
+    const chomp = v.endsWith('\n') ? '' : '-';
+    return `|${chomp}\n` + v.replace(/\n$/, '').split('\n').map(l => l ? pad + l : '').join('\n');
+  }
+  if (v && typeof v === 'object') return Array.isArray(v) ? '[]' : '{}';
+  return scalar(v);
+}
+function run() {
+  try {
+    const text = $('inp').value;
+    if (!text.trim()) throw new Error('Enter some JSON');
+    const data = JSON.parse(text);
+    let y = toYaml(data, +$('indent').value, 0);
+    if ($('doc').checked) y = '---\n' + y;
+    $('out').textContent = y;
+    $('status').textContent = `✓ ${y.split('\n').length} lines of YAML`;
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)';
+  }
+}
+document.querySelectorAll('textarea,select,input').forEach(el => el.addEventListener('input', run));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>

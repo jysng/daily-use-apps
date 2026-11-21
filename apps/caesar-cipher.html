@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caesar / ROT13 Cipher · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Caesar / ROT13 Cipher</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Shift letters to encode or decode messages</p>
+    <div class="row">
+      <div><label for="shift">Shift: <b id="shiftV">13</b></label><input id="shift" type="range" min="0" max="25" value="13" style="width:100%"></div>
+      <div><label for="dir">Direction</label>
+        <select id="dir"><option value="1">Encode (shift forward)</option><option value="-1">Decode (shift back)</option></select></div>
+    </div>
+    <div class="row">
+      <button class="secondary" id="rot13">ROT13</button>
+      <label><input type="checkbox" id="digits"> Also shift digits (mod 10)</label>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">The Quick Brown Fox Jumps Over The Lazy Dog!</textarea></div>
+      <div><label for="out">Output</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" style="flex:0 0 auto">Copy output</button>
+      <button class="secondary" id="use" style="flex:0 0 auto">Use output as input</button>
+    </div>
+  </div>
+  <div class="card">
+    <label>Brute force — all 26 shifts of the input (handy for cracking)</label>
+    <table><tbody id="all"></tbody></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function shift(text, k, digits){
+  return text.replace(/[a-z]/gi, c => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode((c.charCodeAt(0) - base + k % 26 + 26) % 26 + base);
+  }).replace(digits ? /[0-9]/g : /$^/g, d => String((+d + k % 10 + 10) % 10));
+}
+function update(){
+  const k = +$('shift').value * +$('dir').value, t = $('in').value, d = $('digits').checked;
+  $('shiftV').textContent = $('shift').value;
+  $('out').value = shift(t, k, d);
+  const sample = t.length > 120 ? t.slice(0, 120) + '…' : t;
+  let rows = '';
+  for (let i = 0; i < 26; i++) rows += `<tr><th style="width:60px">${i}</th><td style="font-family:ui-monospace,monospace">${esc(shift(sample, -i, d))}</td></tr>`;
+  $('all').innerHTML = rows;
+}
+['in', 'shift', 'dir', 'digits'].forEach(id => $(id).addEventListener('input', update));
+$('rot13').onclick = () => { $('shift').value = 13; update(); };
+$('use').onclick = () => { $('in').value = $('out').value; update(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy output', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

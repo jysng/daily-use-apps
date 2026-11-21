@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slug Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Slug Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Turn titles into URL-friendly slugs</p>
+    <label for="in">Title(s) — one per line</label>
+    <textarea id="in" style="min-height:100px">10 Tips for Writing Café Reviews — Ünïcödé & More!
+Hello World: A Beginner's Guide</textarea>
+    <div class="row">
+      <div><label for="sep">Separator</label>
+        <select id="sep"><option value="-">Hyphen (-)</option><option value="_">Underscore (_)</option><option value=".">Dot (.)</option></select></div>
+      <div><label for="max">Max length (0 = no limit)</label><input id="max" type="number" min="0" value="0"></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="lower" checked> Lowercase</label>
+      <label><input type="checkbox" id="stop"> Remove stop words (a, the, and…)</label>
+    </div>
+  </div>
+  <div class="card">
+    <label>Slug(s)</label>
+    <div class="output" id="out"></div>
+    <div class="row" style="margin-top:10px"><button id="copy" style="flex:0 0 auto">Copy</button></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const STOP = new Set(['a','an','and','the','of','or','for','to','in','on','at','by','with','is','are']);
+const SPECIAL = { 'ß': 'ss', 'æ': 'ae', 'Æ': 'AE', 'ø': 'o', 'Ø': 'O', 'œ': 'oe', 'Œ': 'OE', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'þ': 'th', '&': ' and ', '@': ' at ' };
+function slugify(s){
+  const sep = $('sep').value;
+  s = s.replace(/[ßæÆøØœŒłŁđĐþ&@]/g, c => SPECIAL[c]).normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  s = s.replace(/['’]/g, '');
+  if ($('lower').checked) s = s.toLowerCase();
+  let parts = s.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if ($('stop').checked) { const f = parts.filter(p => !STOP.has(p.toLowerCase())); if (f.length) parts = f; }
+  let out = parts.join(sep);
+  const max = parseInt($('max').value, 10);
+  if (max > 0 && out.length > max) {
+    out = out.slice(0, max);
+    const cut = out.lastIndexOf(sep);
+    if (cut > 0) out = out.slice(0, cut);
+  }
+  return out;
+}
+function update(){
+  const lines = $('in').value.split(/\r?\n/).filter(l => l.trim());
+  $('out').textContent = lines.length ? lines.map(slugify).join('\n') : '';
+  if (!lines.length) $('out').textContent = '(enter a title above)';
+}
+['in', 'sep', 'max', 'lower', 'stop'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

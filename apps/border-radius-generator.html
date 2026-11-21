@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Border Radius Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Border Radius Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Tune each corner's radius</p>
+    <div class="grid2">
+      <div>
+        <div class="row"><label style="flex:0 0 auto"><input type="checkbox" id="link"> Link all corners</label>
+          <div><label for="unit">Unit</label><select id="unit"><option>px</option><option>%</option></select></div></div>
+        <label>Top-left: <span id="tlv"></span></label><input type="range" id="tl" min="0" max="150" value="20" style="width:100%">
+        <label>Top-right: <span id="trv"></span></label><input type="range" id="tr" min="0" max="150" value="60" style="width:100%">
+        <label>Bottom-right: <span id="brv"></span></label><input type="range" id="br" min="0" max="150" value="20" style="width:100%">
+        <label>Bottom-left: <span id="blv"></span></label><input type="range" id="bl" min="0" max="150" value="60" style="width:100%">
+        <div class="row" style="margin-top:12px">
+          <button class="secondary" data-p="0,0,0,0">Square</button><button class="secondary" data-p="16,16,16,16">Rounded</button>
+          <button class="secondary" data-p="50,50,50,50" data-u="%">Circle</button><button class="secondary" data-p="60,15,60,15">Leaf</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:center;min-height:280px">
+        <div id="target" style="width:220px;height:220px;background:linear-gradient(135deg,var(--accent),var(--accent2))"></div>
+      </div>
+    </div>
+    <label>CSS</label>
+    <div class="output" id="css"></div>
+    <div class="row" style="margin-top:10px"><button id="copy">Copy CSS</button><span class="muted" id="msg"></span></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), keys = ['tl', 'tr', 'br', 'bl'];
+function update(src) {
+  const u = $('unit').value;
+  keys.forEach(k => $(k).max = u === '%' ? 50 : 150);
+  if ($('link').checked && src) keys.forEach(k => $(k).value = src.value);
+  keys.forEach(k => $(k + 'v').textContent = $(k).value + u);
+  const v = keys.map(k => $(k).value + u), allSame = v.every(x => x === v[0]);
+  const val = allSame ? v[0] : v.join(' ');
+  $('target').style.borderRadius = val;
+  $('css').textContent = `border-radius: ${val};`;
+}
+keys.forEach(k => $(k).addEventListener('input', e => update(e.target)));
+$('unit').onchange = () => update(); $('link').onchange = () => update($('tl'));
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+  $('unit').value = b.dataset.u || 'px'; $('link').checked = false;
+  b.dataset.p.split(',').forEach((v, i) => $(keys[i]).value = v); update();
+});
+$('copy').onclick = () => {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText($('css').textContent).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+};
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.cal .hd{text-align:center;color:var(--muted);font-size:.85rem;font-weight:600}
+.cal .d{background:var(--panel2);border:1px solid var(--border);border-radius:8px;min-height:56px;padding:6px;font-weight:600;cursor:pointer}
+.cal .d.other{opacity:.4}
+.cal .d.today{border-color:var(--accent);color:var(--accent)}
+.cal .d.sel{background:var(--accent);color:#fff}
+.cal .d.wk{opacity:.85}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Calendar</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Monthly calendar view</p>
+    <div class="row">
+      <button class="secondary" id="prev" style="flex:0 0 auto">←</button>
+      <strong id="title" style="text-align:center;font-size:1.3rem"></strong>
+      <button class="secondary" id="next" style="flex:0 0 auto">→</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="month" aria-label="Month"></select>
+      <input id="year" type="number" min="1" max="9999" aria-label="Year">
+      <button class="secondary" id="todayBtn" style="flex:0 0 auto">Today</button>
+      <label style="flex:0 0 auto;margin:0"><input type="checkbox" id="sunday"> Week starts Sunday</label>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="output" id="info" style="margin-top:14px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-calendar';
+const now = new Date();
+let y = now.getFullYear(), m = now.getMonth(), sel = new Date(y, m, now.getDate());
+try { $('sunday').checked = localStorage.getItem(KEY + '-sunday') === '1'; } catch (e) {}
+for (let i = 0; i < 12; i++) $('month').add(new Option(new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }), i));
+const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const mk = (yy, mm, dd) => { const d = new Date(2000, mm, dd); d.setFullYear(yy, mm, dd); return d; };
+function render() {
+  const first = mk(y, m, 1);
+  const startDow = $('sunday').checked ? 0 : 1;
+  const offset = (first.getDay() - startDow + 7) % 7;
+  $('title').textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('month').value = m; $('year').value = y;
+  let html = '';
+  for (let i = 0; i < 7; i++) html += '<div class="hd">' + new Date(2024, 0, 7 + startDow + i).toLocaleDateString(undefined, { weekday: 'short' }) + '</div>';
+  const today = new Date();
+  for (let i = 0; i < 42; i++) {
+    const d = mk(y, m, 1 - offset + i);
+    const cls = ['d'];
+    if (d.getMonth() !== m) cls.push('other');
+    if (same(d, today)) cls.push('today');
+    if (same(d, sel)) cls.push('sel');
+    if (d.getDay() === 0 || d.getDay() === 6) cls.push('wk');
+    html += '<div class="' + cls.join(' ') + '" data-i="' + i + '">' + d.getDate() + '</div>';
+  }
+  $('cal').innerHTML = html;
+  $('cal').dataset.offset = offset;
+  showInfo();
+}
+function showInfo() {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((sel - t) / 86400000);
+  const rel = diff === 0 ? 'today' : diff > 0 ? 'in ' + diff + ' day' + (diff === 1 ? '' : 's') : Math.abs(diff) + ' day' + (diff === -1 ? '' : 's') + ' ago';
+  const startY = mk(sel.getFullYear(), 0, 1);
+  const doy = Math.round((sel - startY) / 86400000) + 1;
+  $('info').textContent = sel.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + '\n' +
+    'Day ' + doy + ' of the year · ' + rel;
+}
+function go(dm) { m += dm; while (m < 0) { m += 12; y--; } while (m > 11) { m -= 12; y++; } y = Math.min(9999, Math.max(1, y)); render(); }
+$('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+$('month').onchange = () => { m = Number($('month').value); render(); };
+$('year').onchange = () => { const v = Math.floor(Number($('year').value)); if (v >= 1 && v <= 9999) { y = v; render(); } else $('year').value = y; };
+$('todayBtn').onclick = () => { const t = new Date(); y = t.getFullYear(); m = t.getMonth(); sel = mk(y, m, t.getDate()); render(); };
+$('sunday').onchange = () => { try { localStorage.setItem(KEY + '-sunday', $('sunday').checked ? '1' : '0'); } catch (e) {} render(); };
+$('cal').onclick = e => {
+  const i = e.target.dataset.i; if (i === undefined) return;
+  sel = mk(y, m, 1 - Number($('cal').dataset.offset) + Number(i));
+  if (sel.getMonth() !== m) { y = sel.getFullYear(); m = sel.getMonth(); }
+  render();
+};
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+render();
+</script>
+</body>
+</html>

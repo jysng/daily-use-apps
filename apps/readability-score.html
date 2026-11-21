@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Readability Score · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Readability Score</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Flesch reading ease and grade level</p>
+    <label for="in">Text (English works best)</label>
+    <textarea id="in">Readability formulas estimate how easy a text is to read. They count sentences, words and syllables. Short sentences and simple words make text easier to understand. Long, complicated sentences containing multisyllabic vocabulary considerably increase the difficulty for the average reader.</textarea>
+  </div>
+  <div class="card">
+    <div class="big" id="score"></div>
+    <p style="text-align:center" class="muted" id="label"></p>
+    <div class="grid2" id="stats" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Flesch score</th><th>Difficulty</th><th>Typical reader</th></tr></thead>
+      <tbody>
+        <tr><td>90–100</td><td>Very easy</td><td>5th grade</td></tr>
+        <tr><td>80–90</td><td>Easy</td><td>6th grade</td></tr>
+        <tr><td>70–80</td><td>Fairly easy</td><td>7th grade</td></tr>
+        <tr><td>60–70</td><td>Plain English</td><td>8th–9th grade</td></tr>
+        <tr><td>50–60</td><td>Fairly difficult</td><td>10th–12th grade</td></tr>
+        <tr><td>30–50</td><td>Difficult</td><td>College</td></tr>
+        <tr><td>0–30</td><td>Very difficult</td><td>College graduate</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function syllables(w){
+  w = w.toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return 0;
+  if (w.length <= 3) return 1;
+  w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+  const m = w.match(/[aeiouy]{1,2}/g);
+  return Math.max(1, m ? m.length : 1);
+}
+function band(s){
+  if (s >= 90) return 'Very easy'; if (s >= 80) return 'Easy'; if (s >= 70) return 'Fairly easy';
+  if (s >= 60) return 'Plain English'; if (s >= 50) return 'Fairly difficult'; if (s >= 30) return 'Difficult';
+  return 'Very difficult';
+}
+function update(){
+  const t = $('in').value;
+  const words = t.match(/[A-Za-zÀ-ɏ'’-]+/g) || [];
+  if (words.length < 3) {
+    $('score').textContent = '—'; $('label').textContent = 'Enter at least a sentence or two to get a score.'; $('stats').innerHTML = ''; return;
+  }
+  const sentences = Math.max(1, (t.match(/[.!?]+(\s|$)/g) || []).length + (/[^.!?\s]\s*$/.test(t) ? 1 : 0));
+  const syl = words.map(syllables);
+  const totalSyl = syl.reduce((a, b) => a + b, 0);
+  const complex = syl.filter(s => s >= 3).length;
+  const chars = words.join('').replace(/['’-]/g, '').length;
+  const W = words.length, S = sentences;
+  const fre = 206.835 - 1.015 * (W / S) - 84.6 * (totalSyl / W);
+  const fk = 0.39 * (W / S) + 11.8 * (totalSyl / W) - 15.59;
+  const fog = 0.4 * ((W / S) + 100 * (complex / W));
+  const cli = 0.0588 * (chars / W * 100) - 0.296 * (S / W * 100) - 15.8;
+  const smog = 1.043 * Math.sqrt(complex * (30 / S)) + 3.1291;
+  const ari = 4.71 * (chars / W) + 0.5 * (W / S) - 21.43;
+  const clamped = Math.max(0, Math.min(100, fre));
+  $('score').textContent = clamped.toFixed(1);
+  $('score').style.color = clamped >= 60 ? 'var(--accent2)' : clamped >= 30 ? 'var(--accent)' : 'var(--danger)';
+  $('label').textContent = 'Flesch Reading Ease — ' + band(clamped);
+  const g = x => Math.max(0, x).toFixed(1);
+  const stats = [
+    ['Flesch–Kincaid grade', g(fk)], ['Gunning Fog', g(fog)], ['SMOG index', g(smog)],
+    ['Coleman–Liau', g(cli)], ['Automated Readability', g(ari)],
+    ['Words', W], ['Sentences', S], ['Syllables', totalSyl],
+    ['Words / sentence', (W / S).toFixed(1)], ['Syllables / word', (totalSyl / W).toFixed(2)], ['Complex words (3+ syl.)', complex]
+  ];
+  $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b>${esc(k)}</div>`).join('');
+}
+$('in').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>

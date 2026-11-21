@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placeholder Image · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Placeholder Image</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Generate placeholder images of any size</p>
+    <div class="row">
+      <div><label for="w">Width</label><input type="number" id="w" value="640" min="1" max="5000"></div>
+      <div><label for="h">Height</label><input type="number" id="h" value="360" min="1" max="5000"></div>
+      <div><label for="preset">Preset</label><select id="preset"><option value="">Custom</option><option>1920x1080</option><option>1280x720</option><option>1200x630</option><option>1080x1080</option><option>800x600</option><option>300x250</option><option>728x90</option><option>150x150</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="bg">Background</label><input type="color" id="bg" value="#cccccc"></div>
+      <div><label for="fg">Text color</label><input type="color" id="fg" value="#555555"></div>
+      <div><label for="txt">Text (blank = dimensions)</label><input id="txt" placeholder="640 × 360"></div>
+      <div><label for="style">Style</label><select id="style"><option value="plain">Plain</option><option value="cross">Cross lines</option><option value="grid">Grid</option><option value="gradient">Gradient</option></select></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <select id="fmt" style="flex:0 0 120px"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select>
+      <button id="dl">Download</button><button class="secondary" id="copy">Copy data URI</button><span class="muted" id="msg"></span>
+    </div>
+  </div>
+  <div class="card" style="text-align:center"><canvas id="cv" style="border:1px solid var(--border)"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+function draw() {
+  const w = Math.round(+$('w').value), h = Math.round(+$('h').value);
+  if (!(w >= 1 && h >= 1 && w <= 5000 && h <= 5000)) { $('msg').textContent = 'Size must be 1–5000 px.'; return false; }
+  $('msg').textContent = ''; cv.width = w; cv.height = h;
+  const bg = $('bg').value, fg = $('fg').value, st = $('style').value;
+  if (st === 'gradient') { const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, bg); g.addColorStop(1, fg); ctx.fillStyle = g; }
+  else ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = fg; ctx.globalAlpha = .35; ctx.lineWidth = Math.max(1, Math.min(w, h) / 200);
+  if (st === 'cross') { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke(); }
+  if (st === 'grid') { const s = Math.max(10, Math.min(w, h) / 8); ctx.beginPath(); for (let x = s; x < w; x += s) { ctx.moveTo(x, 0); ctx.lineTo(x, h); } for (let y = s; y < h; y += s) { ctx.moveTo(0, y); ctx.lineTo(w, y); } ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  const t = $('txt').value.trim() || `${w} × ${h}`;
+  let fs = Math.max(8, Math.min(w, h) / 6); ctx.font = `bold ${fs}px system-ui,sans-serif`;
+  const tw = ctx.measureText(t).width; if (tw > w * .9) { fs *= w * .9 / tw; ctx.font = `bold ${fs}px system-ui,sans-serif`; }
+  ctx.fillStyle = st === 'gradient' ? '#ffffff' : fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(t, w / 2, h / 2);
+  $('txt').placeholder = `${w} × ${h}`;
+  return true;
+}
+document.querySelectorAll('input,#style').forEach(el => el.addEventListener('input', () => { $('preset').value = ''; draw(); }));
+$('preset').onchange = () => { const v = $('preset').value; if (v) { const [w, h] = v.split('x'); $('w').value = w; $('h').value = h; } draw(); };
+$('dl').onclick = () => {
+  if (!draw()) return; const fmt = $('fmt').value;
+  cv.toBlob(b => {
+    if (!b) { $('msg').textContent = 'Export failed.'; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `placeholder-${cv.width}x${cv.height}.${fmt.split('/')[1].replace('jpeg', 'jpg')}`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, fmt, 0.92);
+};
+$('copy').onclick = () => {
+  if (!draw()) return;
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText(cv.toDataURL($('fmt').value, 0.92)).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+};
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chmod Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>td,th{text-align:center}td:first-child,th:first-child{text-align:left}</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Chmod Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert Unix permissions between symbolic and octal</p>
+    <table>
+      <tr><th></th><th>Read (4)</th><th>Write (2)</th><th>Execute (1)</th></tr>
+      <tbody id="grid"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <label style="margin:0"><input type="checkbox" id="s4"> setuid (4)</label>
+      <label style="margin:0"><input type="checkbox" id="s2"> setgid (2)</label>
+      <label style="margin:0"><input type="checkbox" id="s1"> sticky (1)</label>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <label for="oct" style="margin-top:0">Octal</label>
+      <input id="oct" value="755" style="font-size:1.6rem;font-family:ui-monospace,Menlo,monospace">
+    </div>
+    <div class="card">
+      <label for="sym" style="margin-top:0">Symbolic</label>
+      <input id="sym" value="rwxr-xr-x" style="font-size:1.6rem;font-family:ui-monospace,Menlo,monospace">
+    </div>
+  </div>
+  <div class="card">
+    <p id="status" class="muted" style="margin-top:0"></p>
+    <div class="row"><strong>Command</strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <div id="cmd" class="output" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="secondary preset">644</button><button class="secondary preset">755</button>
+      <button class="secondary preset">600</button><button class="secondary preset">700</button>
+      <button class="secondary preset">777</button><button class="secondary preset">1777</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const WHO = ['Owner', 'Group', 'Others'], BITS = [4, 2, 1];
+$('grid').innerHTML = WHO.map((w, i) => `<tr><td>${w}</td>${BITS.map(b => `<td><input type="checkbox" data-w="${i}" data-b="${b}"></td>`).join('')}</tr>`).join('');
+let state = { special: 0, perms: [7, 5, 5] };
+function toSymbolic({ special, perms }) {
+  let s = perms.map(p => (p & 4 ? 'r' : '-') + (p & 2 ? 'w' : '-') + (p & 1 ? 'x' : '-')).join('').split('');
+  const setX = (i, on, ch) => { if (on) s[i] = s[i] === 'x' ? ch : ch.toUpperCase(); };
+  setX(2, special & 4, 's'); setX(5, special & 2, 's'); setX(8, special & 1, 't');
+  return s.join('');
+}
+function fromSymbolic(str) {
+  const s = str.trim().replace(/^[-dlbcps](?=.{9}$)/, '');
+  if (!/^[r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-]$/.test(s)) throw new Error('Symbolic must look like rwxr-xr-x (9 chars)');
+  let special = 0; const perms = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const t = s.slice(i * 3, i * 3 + 3);
+    perms[i] = (t[0] === 'r' ? 4 : 0) + (t[1] === 'w' ? 2 : 0) + (/[xst]/.test(t[2]) ? 1 : 0);
+    if (/[sStT]/.test(t[2])) special |= [4, 2, 1][i];
+  }
+  return { special, perms };
+}
+function fromOctal(str) {
+  const s = str.trim();
+  if (!/^[0-7]{3,4}$/.test(s)) throw new Error('Octal must be 3 or 4 digits, each 0–7');
+  const d = s.padStart(4, '0').split('').map(Number);
+  return { special: d[0], perms: d.slice(1) };
+}
+function describe({ perms }) {
+  const n = p => [p & 4 && 'read', p & 2 && 'write', p & 1 && 'execute'].filter(Boolean).join(', ') || 'no access';
+  return WHO.map((w, i) => `${w}: ${n(perms[i])}`).join(' · ');
+}
+function render(skip) {
+  const oct = (state.special ? state.special : '') + state.perms.join('');
+  if (skip !== 'oct') $('oct').value = oct;
+  if (skip !== 'sym') $('sym').value = toSymbolic(state);
+  document.querySelectorAll('#grid input').forEach(cb => cb.checked = !!(state.perms[cb.dataset.w] & cb.dataset.b));
+  [4, 2, 1].forEach(b => $('s' + b).checked = !!(state.special & b));
+  $('cmd').textContent = `chmod ${oct} filename`;
+  $('status').textContent = describe(state); $('status').style.color = '';
+}
+function tryParse(fn, val, skip) {
+  try { state = fn(val); render(skip); }
+  catch (e) { $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)'; }
+}
+$('oct').addEventListener('input', () => tryParse(fromOctal, $('oct').value, 'oct'));
+$('sym').addEventListener('input', () => tryParse(fromSymbolic, $('sym').value, 'sym'));
+$('grid').addEventListener('change', e => {
+  const cb = e.target; state.perms[cb.dataset.w] ^= +cb.dataset.b; render();
+});
+[4, 2, 1].forEach(b => $('s' + b).addEventListener('change', () => { state.special ^= b; render(); }));
+document.querySelectorAll('.preset').forEach(b => b.onclick = () => tryParse(fromOctal, b.textContent));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('cmd').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+render();
+</script>
+</body>
+</html>

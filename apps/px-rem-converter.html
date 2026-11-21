@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PX ↔ REM Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>PX ↔ REM Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert CSS pixel and rem units</p>
+    <div class="row">
+      <div><label for="base">Root font size (px)</label><input type="number" id="base" value="16" min="1"></div>
+      <div><label for="px">Pixels</label><input type="number" id="px" value="24" step="any"></div>
+      <div style="flex:0 0 auto;text-align:center;font-size:1.5rem;padding-top:24px">⇄</div>
+      <div><label for="rem">REM / EM</label><input type="number" id="rem" step="any"></div>
+    </div>
+    <div class="big" id="result" style="margin:16px 0"></div>
+    <div class="row"><button id="copy">Copy rem value</button><span class="muted" id="msg"></span></div>
+  </div>
+  <div class="card">
+    <label for="css">Convert a CSS snippet (all px values → rem)</label>
+    <textarea id="css">.button {
+  padding: 12px 24px;
+  font-size: 18px;
+  border: 1px solid #ccc;
+  margin: 0 auto 32px;
+}</textarea>
+    <div class="row" style="margin-top:8px"><label style="flex:0 0 auto"><input type="checkbox" id="skip1" checked> Keep 1px values (borders)</label><select id="dir" style="flex:0 0 160px"><option value="toRem">px → rem</option><option value="toPx">rem → px</option></select></div>
+    <label>Result</label><div class="output" id="cssOut"></div>
+    <div class="row" style="margin-top:10px"><button id="copyCss">Copy CSS</button></div>
+  </div>
+  <div class="card">
+    <label>Reference table</label>
+    <table><thead><tr><th>px</th><th>rem</th><th>px</th><th>rem</th></tr></thead><tbody id="tbl"></tbody></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => String(+n.toFixed(4));
+const base = () => { const b = +$('base').value; return b > 0 ? b : 16; };
+function fromPx() {
+  const p = parseFloat($('px').value);
+  if (isNaN(p)) { $('result').textContent = '–'; return; }
+  $('rem').value = fmt(p / base()); $('result').textContent = `${fmt(p)}px = ${fmt(p / base())}rem`;
+}
+function fromRem() {
+  const r = parseFloat($('rem').value);
+  if (isNaN(r)) { $('result').textContent = '–'; return; }
+  $('px').value = fmt(r * base()); $('result').textContent = `${fmt(r)}rem = ${fmt(r * base())}px`;
+}
+function convertCss() {
+  const b = base(), skip = $('skip1').checked, toRem = $('dir').value === 'toRem';
+  const re = toRem ? /(-?\d*\.?\d+)px\b/g : /(-?\d*\.?\d+)rem\b/g;
+  $('cssOut').textContent = $('css').value.replace(re, (m, n) => {
+    const v = parseFloat(n); if (toRem && skip && Math.abs(v) === 1) return m;
+    return toRem ? (v === 0 ? '0' : fmt(v / b) + 'rem') : fmt(v * b) + 'px';
+  });
+}
+function table() {
+  const vals = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 128, 160], half = vals.length / 2, b = base();
+  $('tbl').innerHTML = '';
+  for (let i = 0; i < half; i++) {
+    const tr = document.createElement('tr');
+    [vals[i], vals[i + half]].forEach(v => { const a = document.createElement('td'), c = document.createElement('td'); a.textContent = v + 'px'; c.textContent = fmt(v / b) + 'rem'; tr.append(a, c); });
+    $('tbl').appendChild(tr);
+  }
+}
+function copy(t) {
+  if (!navigator.clipboard) { $('msg').textContent = 'Clipboard unavailable'; return; }
+  navigator.clipboard.writeText(t).then(() => $('msg').textContent = 'Copied!', () => $('msg').textContent = 'Copy failed');
+  setTimeout(() => $('msg').textContent = '', 1500);
+}
+$('px').oninput = fromPx; $('rem').oninput = fromRem;
+$('base').oninput = () => { fromPx(); convertCss(); table(); };
+$('css').oninput = convertCss; $('skip1').onchange = convertCss; $('dir').onchange = convertCss;
+$('copy').onclick = () => $('rem').value && copy($('rem').value + 'rem');
+$('copyCss').onclick = () => copy($('cssOut').textContent);
+fromPx(); convertCss(); table();
+</script>
+</body>
+</html>

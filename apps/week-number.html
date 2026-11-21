@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week Number · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Week Number</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">ISO week number for any date</p>
+    <div class="row">
+      <div><label for="date">Date</label><input id="date" type="date"></div>
+      <button class="secondary" id="todayBtn" style="flex:0 0 auto;align-self:flex-end">Today</button>
+    </div>
+    <div class="big" id="week" style="margin-top:16px">Week –</div>
+    <p class="muted" style="text-align:center" id="range"></p>
+    <div class="grid2">
+      <div class="stat"><b id="isoYear">–</b>ISO week-year</div>
+      <div class="stat"><b id="weekday">–</b>ISO weekday</div>
+      <div class="stat"><b id="dayOfYear">–</b>Day of year</div>
+      <div class="stat"><b id="weeksInYear">–</b>Weeks in ISO year</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Find a week</h3>
+    <div class="row">
+      <div><label for="fy">ISO year</label><input id="fy" type="number" min="1" max="9999"></div>
+      <div><label for="fw">Week</label><input id="fw" type="number" min="1" max="53" value="1"></div>
+    </div>
+    <div class="output" id="findOut" style="margin-top:12px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+const toISO = d => d.toISOString().slice(0, 10);
+const fmt = d => d.toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+function isoWeek(d) {
+  const t = new Date(d.getTime()); t.setUTCHours(0, 0, 0, 0);
+  const wd = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const y = t.getUTCFullYear(), jan1 = new Date(0); jan1.setUTCFullYear(y, 0, 1);
+  return { year: y, week: Math.ceil(((t - jan1) / DAY + 1) / 7), weekday: wd };
+}
+function weekStart(year, week) {
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  jan4.setUTCFullYear(year);
+  const mon = new Date(jan4.getTime() - ((jan4.getUTCDay() || 7) - 1) * DAY);
+  return new Date(mon.getTime() + (week - 1) * 7 * DAY);
+}
+const weeksIn = y => { const d = new Date(Date.UTC(2000, 11, 28)); d.setUTCFullYear(y); return isoWeek(d).week; };
+const NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function render() {
+  const m = /^(\d{4,})-(\d{2})-(\d{2})$/.exec($('date').value);
+  if (!m) { $('week').textContent = 'Week –'; $('range').textContent = 'Pick a valid date.'; return; }
+  const d = new Date(Date.UTC(2000, +m[2] - 1, +m[3])); d.setUTCFullYear(+m[1]);
+  if (isNaN(d)) return;
+  const w = isoWeek(d), start = weekStart(w.year, w.week), end = new Date(start.getTime() + 6 * DAY);
+  $('week').textContent = 'Week ' + w.week;
+  $('range').textContent = w.year + '-W' + String(w.week).padStart(2, '0') + '-' + w.weekday + ' · ' + fmt(start) + ' – ' + fmt(end);
+  $('isoYear').textContent = w.year;
+  $('weekday').textContent = NAMES[w.weekday];
+  const jan1 = new Date(Date.UTC(2000, 0, 1)); jan1.setUTCFullYear(d.getUTCFullYear());
+  $('dayOfYear').textContent = Math.round((d - jan1) / DAY) + 1;
+  $('weeksInYear').textContent = weeksIn(w.year);
+  if (!$('fy').value) $('fy').value = w.year;
+}
+function find() {
+  const y = Math.floor(Number($('fy').value)), w = Math.floor(Number($('fw').value));
+  if (!(y >= 1 && y <= 9999)) { $('findOut').textContent = 'Enter a year between 1 and 9999.'; return; }
+  const max = weeksIn(y);
+  if (!(w >= 1 && w <= max)) { $('findOut').textContent = y + ' has ' + max + ' ISO weeks — enter 1 to ' + max + '.'; return; }
+  const s = weekStart(y, w), e = new Date(s.getTime() + 6 * DAY);
+  $('findOut').textContent = y + '-W' + String(w).padStart(2, '0') + ': ' + fmt(s) + ' → ' + fmt(e);
+}
+function today() { const n = new Date(); $('date').value = toISO(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))); render(); }
+$('date').oninput = render; $('todayBtn').onclick = today;
+$('fy').oninput = find; $('fw').oninput = find;
+today(); find();
+</script>
+</body>
+</html>

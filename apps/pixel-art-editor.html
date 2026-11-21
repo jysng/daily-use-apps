@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Art Editor · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Pixel Art Editor</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Draw pixel art on a grid</p>
+    <div class="row">
+      <div style="flex:0 0 70px"><label for="color">Color</label><input type="color" id="color" value="#ff6b6b"></div>
+      <div><label for="tool">Tool</label><select id="tool"><option value="pen">Pen</option><option value="eraser">Eraser</option><option value="fill">Fill bucket</option><option value="pick">Eyedropper</option></select></div>
+      <div><label for="gsize">Grid size</label><select id="gsize"><option>8</option><option selected>16</option><option>24</option><option>32</option><option>48</option></select></div>
+      <div><label for="scale">Export scale</label><select id="scale"><option>1</option><option>4</option><option selected>10</option><option>20</option></select></div>
+    </div>
+    <div class="row" id="palette" style="margin-top:10px;gap:6px"></div>
+    <div class="row" style="margin-top:12px">
+      <label style="flex:0 0 auto"><input type="checkbox" id="lines" checked> Grid lines</label>
+      <button class="secondary" id="undo">↶ Undo</button><button class="secondary" id="clear">Clear</button><button id="dl">Download PNG</button>
+    </div>
+  </div>
+  <div class="card" style="text-align:center"><canvas id="cv" width="512" height="512" style="width:min(100%,512px);touch-action:none;cursor:crosshair;image-rendering:pixelated;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/16px 16px"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+const PAL = ['#000000', '#ffffff', '#7f7f7f', '#ff6b6b', '#ff9f43', '#feca57', '#1dd1a1', '#10ac84', '#48dbfb', '#2e86de', '#5f27cd', '#ff9ff3', '#8b5a2b', '#f5d0a9'];
+let N = 16, px = [], hist = [], down = false;
+function reset(n) { N = n; px = Array(N * N).fill(null); hist = []; draw(); }
+function draw() {
+  const s = cv.width / N; ctx.clearRect(0, 0, cv.width, cv.height);
+  px.forEach((c, i) => { if (c) { ctx.fillStyle = c; ctx.fillRect((i % N) * s, Math.floor(i / N) * s, s, s); } });
+  if ($('lines').checked) {
+    ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 1; i < N; i++) { const p = Math.round(i * s) + .5; ctx.moveTo(p, 0); ctx.lineTo(p, cv.height); ctx.moveTo(0, p); ctx.lineTo(cv.width, p); }
+    ctx.stroke();
+  }
+}
+function cell(e) {
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N);
+  return x >= 0 && y >= 0 && x < N && y < N ? y * N + x : -1;
+}
+function flood(i, to) {
+  const from = px[i]; if (from === to) return; const st = [i];
+  while (st.length) {
+    const k = st.pop(); if (px[k] !== from) continue; px[k] = to; const x = k % N, y = (k / N) | 0;
+    if (x > 0) st.push(k - 1); if (x < N - 1) st.push(k + 1); if (y > 0) st.push(k - N); if (y < N - 1) st.push(k + N);
+  }
+}
+function apply(e) {
+  const i = cell(e); if (i < 0) return; const t = $('tool').value;
+  if (t === 'pen') px[i] = $('color').value;
+  else if (t === 'eraser') px[i] = null;
+  else if (t === 'fill') flood(i, $('color').value);
+  else if (t === 'pick' && px[i]) { $('color').value = px[i]; $('tool').value = 'pen'; }
+  draw();
+}
+cv.addEventListener('pointerdown', e => { hist.push(px.slice()); if (hist.length > 50) hist.shift(); down = true; cv.setPointerCapture(e.pointerId); apply(e); });
+cv.addEventListener('pointermove', e => { if (down && ['pen', 'eraser'].includes($('tool').value)) apply(e); });
+cv.addEventListener('pointerup', () => down = false);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+PAL.forEach(c => {
+  const b = document.createElement('button'); b.className = 'secondary'; b.title = c;
+  b.style.cssText = `flex:0 0 28px;height:28px;padding:0;background:${c}`; b.onclick = () => { $('color').value = c; if ($('tool').value !== 'fill') $('tool').value = 'pen'; };
+  $('palette').appendChild(b);
+});
+$('gsize').onchange = () => { if (px.some(Boolean) && !confirm('Changing grid size clears the canvas. Continue?')) { $('gsize').value = N; return; } reset(+$('gsize').value); };
+$('lines').onchange = draw;
+$('undo').onclick = () => { if (hist.length) { px = hist.pop(); draw(); } };
+$('clear').onclick = () => { hist.push(px.slice()); px.fill(null); draw(); };
+$('dl').onclick = () => {
+  const s = +$('scale').value, c = document.createElement('canvas'); c.width = c.height = N * s; const x = c.getContext('2d');
+  px.forEach((col, i) => { if (col) { x.fillStyle = col; x.fillRect((i % N) * s, Math.floor(i / N) * s, s, s); } });
+  c.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `pixel-art-${N}x${N}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+};
+reset(16);
+// demo heart
+['....XX...XX.....', '...XXXX.XXXX....', '...XXXXXXXXX....', '...XXXXXXXXX....', '....XXXXXXX.....', '.....XXXXX......', '......XXX.......', '.......X........']
+  .forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') px[(y + 4) * N + x] = '#ff6b6b'; }));
+draw();
+</script>
+</body>
+</html>

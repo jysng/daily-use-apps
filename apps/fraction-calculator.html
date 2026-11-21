@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraction Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Fraction Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Add, subtract, multiply and divide fractions</p>
+    <div class="row">
+      <div><label for="a">First fraction</label><input id="a" value="3/4" autocomplete="off"></div>
+      <div style="flex:0 0 90px"><label for="op">Operation</label><select id="op"><option value="+">+</option><option value="-">−</option><option value="*">×</option><option value="/">÷</option></select></div>
+      <div><label for="b">Second fraction</label><input id="b" value="2 1/3" autocomplete="off"></div>
+    </div>
+    <p class="muted">Accepts fractions (3/4), mixed numbers (2 1/3), integers (5) or decimals (0.25).</p>
+    <div class="big" id="res">–</div>
+    <div class="output" id="detail"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+function norm(n, d) { if (d === 0n) throw Error('Division by zero.'); if (d < 0n) { n = -n; d = -d; } const g = gcd(n, d) || 1n; return [n / g, d / g]; }
+function parseFrac(s) {
+  s = s.trim().replace(/\s+/g, ' ');
+  let m;
+  if ((m = /^([+-]?)(\d+) (\d+)\/(\d+)$/.exec(s))) { const w = BigInt(m[2]), n = BigInt(m[3]), d = BigInt(m[4]); const r = norm(w * d + n, d); return m[1] === '-' ? [-r[0], r[1]] : r; }
+  if ((m = /^([+-]?\d+)\s?\/\s?([+-]?\d+)$/.exec(s))) return norm(BigInt(m[1]), BigInt(m[2]));
+  if ((m = /^([+-]?)(\d*)\.(\d+)$/.exec(s)) || (m = /^([+-]?)(\d+)()$/.exec(s))) {
+    const d = 10n ** BigInt(m[3].length), n = BigInt((m[2] || '0') + m[3]);
+    return norm(m[1] === '-' ? -n : n, d);
+  }
+  throw Error(`Can't read "${s || '(empty)'}" as a fraction.`);
+}
+function show([n, d]) { return d === 1n ? n.toString() : `${n}/${d}`; }
+function mixed([n, d]) {
+  if (d === 1n) return n.toString();
+  const neg = n < 0n, a = neg ? -n : n, w = a / d, r = a % d;
+  return w === 0n ? null : `${neg ? '−' : ''}${w} ${r}/${d}`;
+}
+function calc() {
+  try {
+    const [an, ad] = parseFrac($('a').value), [bn, bd] = parseFrac($('b').value), op = $('op').value;
+    let r;
+    if (op === '+') r = norm(an * bd + bn * ad, ad * bd);
+    else if (op === '-') r = norm(an * bd - bn * ad, ad * bd);
+    else if (op === '*') r = norm(an * bn, ad * bd);
+    else { if (bn === 0n) throw Error('Cannot divide by zero.'); r = norm(an * bd, ad * bn); }
+    $('res').textContent = show(r).replace('-', '−');
+    const mx = mixed(r), dec = Number(r[0]) / Number(r[1]);
+    const sym = { '+': '+', '-': '−', '*': '×', '/': '÷' }[op];
+    $('detail').textContent = `${show([an, ad])} ${sym} ${show([bn, bd])} = ${show(r)}` +
+      (mx && r[1] !== 1n ? `\nMixed number: ${mx}` : '') +
+      `\nDecimal: ${dec.toLocaleString(undefined, { maximumFractionDigits: 10 })}` +
+      `\nPercent: ${(dec * 100).toLocaleString(undefined, { maximumFractionDigits: 6 })}%`;
+  } catch (e) { $('res').textContent = '–'; $('detail').textContent = '⚠ ' + e.message; }
+}
+['a', 'b', 'op'].forEach(id => $(id).addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

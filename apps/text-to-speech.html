@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text to Speech · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Text to Speech</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Read text aloud using your browser's voices</p>
+    <label for="txt">Text to read</label>
+    <textarea id="txt">Hello! This text will be read aloud using one of the voices built into your browser. Pick a voice, adjust the speed and pitch, then press Speak.</textarea>
+    <label for="voice">Voice</label>
+    <select id="voice"><option>Loading voices…</option></select>
+    <div class="row">
+      <div><label for="rate">Speed: <span id="rateV">1.0</span>×</label><input id="rate" type="range" min="0.5" max="2" step="0.1" value="1" style="width:100%"></div>
+      <div><label for="pitch">Pitch: <span id="pitchV">1.0</span></label><input id="pitch" type="range" min="0" max="2" step="0.1" value="1" style="width:100%"></div>
+      <div><label for="vol">Volume: <span id="volV">100</span>%</label><input id="vol" type="range" min="0" max="1" step="0.05" value="1" style="width:100%"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="speak">▶ Speak</button>
+      <button class="secondary" id="pause">⏸ Pause</button>
+      <button class="secondary" id="stop">⏹ Stop</button>
+    </div>
+    <p class="muted" id="status"></p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const synth = window.speechSynthesis;
+let voices = [];
+function loadVoices(){
+  if (!synth) return;
+  voices = synth.getVoices().slice().sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  const sel = $('voice'); const prev = sel.value;
+  sel.innerHTML = '';
+  if (!voices.length) { sel.appendChild(new Option('Default voice', '')); return; }
+  const lang = (navigator.language || 'en').toLowerCase();
+  voices.forEach((v, i) => sel.appendChild(new Option(`${v.name} (${v.lang})${v.default ? ' — default' : ''}`, i)));
+  if (prev && voices[prev]) sel.value = prev;
+  else { const idx = voices.findIndex(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2))); if (idx >= 0) sel.value = idx; }
+}
+['rate', 'pitch', 'vol'].forEach(id => $(id).addEventListener('input', () => {
+  $('rateV').textContent = (+$('rate').value).toFixed(1);
+  $('pitchV').textContent = (+$('pitch').value).toFixed(1);
+  $('volV').textContent = Math.round($('vol').value * 100);
+}));
+if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+  $('status').textContent = 'Sorry, your browser does not support speech synthesis.';
+  ['speak', 'pause', 'stop'].forEach(id => $(id).disabled = true);
+  $('voice').innerHTML = '<option>Not supported</option>';
+} else {
+  loadVoices();
+  synth.onvoiceschanged = loadVoices;
+  $('speak').onclick = () => {
+    const text = $('txt').value.trim();
+    if (!text) { $('status').textContent = 'Please enter some text first.'; return; }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices[$('voice').value]; if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = +$('rate').value; u.pitch = +$('pitch').value; u.volume = +$('vol').value;
+    u.onstart = () => $('status').textContent = 'Speaking…';
+    u.onend = () => $('status').textContent = 'Finished.';
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') $('status').textContent = 'Speech error: ' + e.error; };
+    u.onboundary = e => {
+      if (e.name === 'word') $('status').textContent = 'Speaking: “' + text.slice(e.charIndex).split(/\s/)[0] + '”';
+    };
+    synth.speak(u);
+    $('pause').textContent = '⏸ Pause';
+  };
+  $('pause').onclick = () => {
+    if (synth.paused) { synth.resume(); $('pause').textContent = '⏸ Pause'; $('status').textContent = 'Speaking…'; }
+    else if (synth.speaking) { synth.pause(); $('pause').textContent = '▶ Resume'; $('status').textContent = 'Paused.'; }
+  };
+  $('stop').onclick = () => { synth.cancel(); $('pause').textContent = '⏸ Pause'; $('status').textContent = 'Stopped.'; };
+}
+</script>
+</body>
+</html>

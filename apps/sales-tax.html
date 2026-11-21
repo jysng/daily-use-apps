@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Tax Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Sales Tax Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Add or remove sales tax from a price</p>
+    <div class="row">
+      <label><input type="radio" name="mode" value="add" checked> Add tax to price (price is before tax)</label>
+      <label><input type="radio" name="mode" value="remove"> Remove tax from price (price includes tax)</label>
+    </div>
+    <div class="row">
+      <div><label for="price" id="priceL">Price before tax</label><input type="number" id="price" value="49.99" min="0" step="0.01"></div>
+      <div><label for="rate">Tax rate (%)</label><input type="number" id="rate" value="8.25" min="0" step="0.001"></div>
+      <div><label for="qty">Quantity</label><input type="number" id="qty" value="1" min="1" step="1"></div>
+    </div>
+    <p class="muted" id="msg"></p>
+    <div class="grid2" style="margin-top:12px">
+      <div class="stat">Net price (before tax)<b id="net">–</b></div>
+      <div class="stat">Tax amount<b id="tax">–</b></div>
+      <div class="stat">Gross price (with tax)<b id="gross">–</b></div>
+    </div>
+    <div class="output" id="detail" style="margin-top:12px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function calc() {
+  const add = document.querySelector('input[name=mode]:checked').value === 'add';
+  $('priceL').textContent = add ? 'Price before tax' : 'Price including tax';
+  const p = parseFloat($('price').value), r = parseFloat($('rate').value), q = parseInt($('qty').value, 10);
+  let err = '';
+  if (!(p >= 0)) err = 'Enter a valid price.';
+  else if (!(r >= 0 && r <= 100)) err = 'Tax rate must be between 0 and 100%.';
+  else if (!(q >= 1)) err = 'Quantity must be at least 1.';
+  $('msg').textContent = err;
+  if (err) { ['net', 'tax', 'gross'].forEach(i => $(i).textContent = '–'); $('detail').textContent = ''; return; }
+  const total = p * q, net = add ? total : total / (1 + r / 100), gross = add ? total * (1 + r / 100) : total, tax = gross - net;
+  $('net').textContent = money(net); $('tax').textContent = money(tax); $('gross').textContent = money(gross);
+  $('detail').textContent = add
+    ? `${money(p)} × ${q} = ${money(total)}\n${money(total)} × ${r}% = ${money(tax)} tax\nTotal: ${money(gross)}`
+    : `${money(total)} ÷ (1 + ${r}%) = ${money(net)} before tax\nTax portion: ${money(tax)} (${gross ? (tax / gross * 100).toFixed(2) : '0.00'}% of the total)`;
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Loan Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Monthly payments and amortization schedule</p>
+    <div class="row">
+      <div><label for="amt">Loan amount</label><input type="number" id="amt" value="250000" min="0"></div>
+      <div><label for="rate">Annual interest rate (%)</label><input type="number" id="rate" value="6.5" min="0" step="0.01"></div>
+      <div><label for="years">Term (years)</label><input type="number" id="years" value="30" min="0" step="0.5"></div>
+    </div>
+    <p class="muted" id="msg"></p>
+    <div class="grid2">
+      <div class="stat">Monthly payment<b id="pay">–</b></div>
+      <div class="stat">Total interest<b id="int">–</b></div>
+      <div class="stat">Total paid<b id="tot">–</b></div>
+      <div class="stat">Number of payments<b id="num">–</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><h3 style="margin:0">Amortization schedule</h3>
+      <select id="view" style="flex:0 0 160px"><option value="year">Yearly summary</option><option value="month">Monthly</option></select></div>
+    <div style="max-height:420px;overflow:auto;margin-top:10px">
+      <table><thead><tr><th id="pcol">Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="sched"></tbody></table>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const money = v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function clear(msg) { $('msg').textContent = msg; ['pay', 'int', 'tot', 'num'].forEach(i => $(i).textContent = '–'); $('sched').innerHTML = ''; }
+function calc() {
+  const P = parseFloat($('amt').value), r = parseFloat($('rate').value) / 100 / 12, n = Math.round(parseFloat($('years').value) * 12);
+  if (!(P > 0)) return clear('Enter a loan amount greater than zero.');
+  if (!(r >= 0)) return clear('Enter a valid interest rate.');
+  if (!(n >= 1) || n > 1200) return clear('Enter a term between 1 month and 100 years.');
+  $('msg').textContent = '';
+  const pay = r === 0 ? P / n : P * r / (1 - Math.pow(1 + r, -n));
+  $('pay').textContent = money(pay);
+  $('tot').textContent = money(pay * n);
+  $('int').textContent = money(pay * n - P);
+  $('num').textContent = n.toLocaleString();
+  const yearly = $('view').value === 'year';
+  $('pcol').textContent = yearly ? 'Year' : 'Month';
+  let bal = P, rows = [], yp = 0, yi = 0;
+  for (let k = 1; k <= n; k++) {
+    const i = bal * r; let pr = pay - i;
+    if (k === n) pr = bal;
+    bal = Math.max(0, bal - pr); yp += pr; yi += i;
+    if (!yearly || k % 12 === 0 || k === n) {
+      rows.push(`<tr><td>${yearly ? Math.ceil(k / 12) : k}</td><td>${money(yp)}</td><td>${money(yi)}</td><td>${money(bal)}</td></tr>`);
+      yp = 0; yi = 0;
+    }
+  }
+  $('sched').innerHTML = rows.join('');
+}
+['amt', 'rate', 'years', 'view'].forEach(id => $(id).addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

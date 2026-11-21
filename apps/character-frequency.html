@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Frequency · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.bar{height:10px;background:var(--accent);border-radius:5px;min-width:2px}</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Character Frequency</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Count how often each character or word appears</p>
+    <label for="in">Text</label>
+    <textarea id="in">It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness.</textarea>
+    <div class="row">
+      <div><label for="mode">Count</label>
+        <select id="mode"><option value="char">Characters</option><option value="letter">Letters only</option><option value="word">Words</option></select></div>
+      <div><label for="sort">Sort</label>
+        <select id="sort"><option value="count">Most frequent</option><option value="alpha">Alphabetical</option></select></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="ci" checked> Case-insensitive</label>
+      <label><input type="checkbox" id="spaces"> Include whitespace</label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="muted" id="info"></span>
+      <button class="secondary" id="copy" style="flex:0 0 auto">Copy as CSV</button>
+    </div>
+    <table><thead><tr><th>Item</th><th>Count</th><th>%</th><th style="width:40%"></th></tr></thead><tbody id="out"></tbody></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const label = c => ({ ' ': '␣ (space)', '\n': '↵ (newline)', '\t': '⇥ (tab)', '\r': '(CR)' }[c] || c);
+let rows = [];
+function update(){
+  let t = $('in').value;
+  const mode = $('mode').value;
+  if ($('ci').checked) t = t.toLowerCase();
+  let items;
+  if (mode === 'word') items = t.match(/[\p{L}\p{N}'’-]+/gu) || [];
+  else {
+    items = Array.from(t);
+    if (mode === 'letter') items = items.filter(c => /\p{L}/u.test(c));
+    else if (!$('spaces').checked) items = items.filter(c => !/\s/.test(c));
+  }
+  const freq = new Map();
+  items.forEach(i => freq.set(i, (freq.get(i) || 0) + 1));
+  rows = [...freq.entries()];
+  rows.sort($('sort').value === 'count' ? (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]) : (a, b) => a[0].localeCompare(b[0]));
+  const total = items.length, max = rows.length ? Math.max(...rows.map(r => r[1])) : 1;
+  $('info').textContent = `${total} total, ${rows.length} unique`;
+  if (!rows.length) { $('out').innerHTML = '<tr><td colspan="4" class="muted">Nothing to count yet.</td></tr>'; return; }
+  $('out').innerHTML = rows.slice(0, 500).map(([k, n]) =>
+    `<tr><td><code>${esc(label(k))}</code></td><td>${n}</td><td>${(n / total * 100).toFixed(1)}</td>
+     <td><div class="bar" style="width:${(n / max * 100).toFixed(1)}%"></div></td></tr>`).join('');
+}
+['in', 'mode', 'sort', 'ci', 'spaces'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => {
+  const csv = 'item,count\n' + rows.map(([k, n]) => '"' + label(k).replace(/"/g, '""') + '",' + n).join('\n');
+  navigator.clipboard.writeText(csv).then(() => {
+    $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy as CSV', 1200);
+  }).catch(() => $('copy').textContent = 'Copy failed');
+};
+update();
+</script>
+</body>
+</html>

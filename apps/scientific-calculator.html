@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scientific Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+.keys button{padding:12px 4px}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Scientific Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Calculator with trig, logs and powers</p>
+    <div class="row">
+      <input id="expr" value="2^10 + sqrt(16) * sin(pi/2)" autocomplete="off" spellcheck="false" aria-label="Expression">
+      <select id="mode" style="flex:0 0 90px" aria-label="Angle mode"><option value="rad">RAD</option><option value="deg">DEG</option></select>
+    </div>
+    <div class="big" id="result" style="margin-top:12px">0</div>
+    <p class="muted" id="msg" style="text-align:center;min-height:1.5em"></p>
+    <div class="keys" id="keys"></div>
+    <p class="muted">Supports + − × ÷ ^ %, parentheses, sin cos tan asin acos atan sqrt cbrt ln log abs exp floor ceil round, factorial (!), constants pi and e, and <code>ans</code>. Press Enter to store the result as <code>ans</code>.</p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let ans = 0;
+const KEYS = ['sin(','cos(','tan(','(',')','C','asin(','acos(','atan(','7','8','9','ln(','log(','sqrt(','4','5','6','^','!','%','1','2','3','pi','e','ans','0','.','⌫','+','-','*','/','abs(','='];
+const kb = $('keys');
+KEYS.forEach(k => { const b = document.createElement('button'); b.textContent = k.length > 1 ? k.replace('(', '') : k; b.className = /^[0-9.]$/.test(k) || k === '=' ? '' : 'secondary'; b.onclick = () => press(k); kb.appendChild(b); });
+function press(k) {
+  const el = $('expr');
+  if (k === 'C') el.value = '';
+  else if (k === '⌫') el.value = el.value.slice(0, -1);
+  else if (k === '=') { commit(); return; }
+  else el.value += k;
+  el.focus(); calc();
+}
+function tokenize(s) {
+  const t = []; let i = 0;
+  s = s.replace(/\*\*/g, '^').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (/[0-9.]/.test(c)) { const m = s.slice(i).match(/^(\d*\.?\d*)(e[+-]?\d+)?/i); if (m[1] === '.' ) throw Error('Bad number'); t.push({ t: 'n', v: parseFloat(m[0]) }); i += m[0].length; continue; }
+    if (/[a-z]/i.test(c)) { const m = s.slice(i).match(/^[a-z]+/i)[0]; t.push({ t: 'id', v: m.toLowerCase() }); i += m.length; continue; }
+    if ('+-*/^()%!,'.includes(c)) { t.push({ t: 'op', v: c }); i++; continue; }
+    throw Error('Unexpected "' + c + '"');
+  }
+  return t;
+}
+const FN = { sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1, sqrt: 1, cbrt: 1, ln: 1, log: 1, abs: 1, exp: 1, floor: 1, ceil: 1, round: 1 };
+function fact(n) { if (n < 0 || !Number.isInteger(n)) throw Error('Factorial needs a non-negative integer'); if (n > 170) return Infinity; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+function parse(tokens, deg) {
+  let p = 0;
+  const peek = () => tokens[p], isOp = v => peek() && peek().t === 'op' && peek().v === v;
+  const toRad = x => deg ? x * Math.PI / 180 : x, fromRad = x => deg ? x * 180 / Math.PI : x;
+  function expr() { let v = term(); while (isOp('+') || isOp('-')) { const o = tokens[p++].v, r = term(); v = o === '+' ? v + r : v - r; } return v; }
+  function term() {
+    let v = unary();
+    while (isOp('*') || isOp('/') || isOp('%') || (peek() && (peek().t === 'n' || peek().t === 'id' || isOp('(')))) {
+      let o = '*'; if (peek().t === 'op' && peek().v !== '(') o = tokens[p++].v;
+      const r = unary(); v = o === '*' ? v * r : o === '/' ? v / r : v % r;
+    }
+    return v;
+  }
+  function unary() { if (isOp('-')) { p++; return -unary(); } if (isOp('+')) { p++; return unary(); } return power(); }
+  function power() { const b = postfix(); if (isOp('^')) { p++; return Math.pow(b, unary()); } return b; }
+  function postfix() { let v = primary(); while (isOp('!')) { p++; v = fact(v); } return v; }
+  function primary() {
+    const tk = tokens[p++];
+    if (!tk) throw Error('Unexpected end');
+    if (tk.t === 'n') return tk.v;
+    if (tk.t === 'op' && tk.v === '(') { const v = expr(); if (!isOp(')')) throw Error('Missing )'); p++; return v; }
+    if (tk.t === 'id') {
+      if (tk.v === 'pi') return Math.PI; if (tk.v === 'e') return Math.E; if (tk.v === 'ans') return ans;
+      if (FN[tk.v]) {
+        const a = isOp('(') ? (p++, (() => { const v = expr(); if (!isOp(')')) throw Error('Missing )'); p++; return v; })()) : unary();
+        switch (tk.v) {
+          case 'sin': return Math.sin(toRad(a)); case 'cos': return Math.cos(toRad(a)); case 'tan': return Math.tan(toRad(a));
+          case 'asin': return fromRad(Math.asin(a)); case 'acos': return fromRad(Math.acos(a)); case 'atan': return fromRad(Math.atan(a));
+          case 'sqrt': return Math.sqrt(a); case 'cbrt': return Math.cbrt(a); case 'ln': return Math.log(a); case 'log': return Math.log10(a);
+          case 'abs': return Math.abs(a); case 'exp': return Math.exp(a); case 'floor': return Math.floor(a); case 'ceil': return Math.ceil(a); case 'round': return Math.round(a);
+        }
+      }
+      throw Error('Unknown name "' + tk.v + '"');
+    }
+    throw Error('Unexpected "' + tk.v + '"');
+  }
+  const v = expr();
+  if (p < tokens.length) throw Error('Unexpected "' + tokens[p].v + '"');
+  return v;
+}
+function fmt(v) {
+  if (!isFinite(v)) return isNaN(v) ? 'Undefined' : (v > 0 ? '∞' : '−∞');
+  const r = parseFloat(v.toPrecision(12));
+  if (r !== 0 && (Math.abs(r) >= 1e15 || Math.abs(r) < 1e-9)) return r.toExponential(8).replace(/\.?0+e/, 'e');
+  return r.toLocaleString(undefined, { maximumFractionDigits: 10 });
+}
+let last = null;
+function calc() {
+  const s = $('expr').value.trim();
+  if (!s) { $('result').textContent = '0'; $('msg').textContent = ''; last = null; return; }
+  try { last = parse(tokenize(s), $('mode').value === 'deg'); $('result').textContent = fmt(last); $('msg').textContent = ''; }
+  catch (e) { last = null; $('msg').textContent = '⚠ ' + e.message; }
+}
+function commit() { calc(); if (last !== null && isFinite(last)) { ans = last; $('msg').textContent = 'Saved as ans'; } }
+$('expr').addEventListener('input', calc);
+$('expr').addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+$('mode').addEventListener('change', calc);
+calc();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-Do List · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.done span{text-decoration:line-through;color:var(--muted)}#list td:first-child{width:32px}#list td:last-child{width:48px;text-align:right}</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>To-Do List</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Simple task list saved in your browser</p>
+    <form id="addForm" class="row">
+      <input id="newTask" placeholder="What needs doing?" maxlength="300" autocomplete="off">
+      <button type="submit" style="flex:0 0 auto">Add</button>
+    </form>
+    <div class="row" style="margin-top:12px">
+      <button class="secondary" data-filter="all">All</button>
+      <button class="secondary" data-filter="active">Active</button>
+      <button class="secondary" data-filter="done">Done</button>
+      <button class="secondary" id="clearDone">Clear completed</button>
+    </div>
+  </div>
+  <div class="card">
+    <table><tbody id="list"></tbody></table>
+    <p class="muted" id="summary"></p>
+  </div>
+</main>
+<script>
+const KEY = 'ua-todo-list';
+let tasks, filter = 'all';
+try { tasks = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!Array.isArray(tasks)) tasks = [
+  { id: 1, text: 'Try adding a task above', done: false },
+  { id: 2, text: 'Double-click a task to edit it', done: false },
+  { id: 3, text: 'Open this page', done: true }
+];
+tasks = tasks.filter(t => t && typeof t.text === 'string');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function save() { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {} }
+function render() {
+  const shown = tasks.filter(t => filter === 'all' || (filter === 'done') === !!t.done);
+  document.getElementById('list').innerHTML = shown.length ? shown.map(t =>
+    '<tr class="' + (t.done ? 'done' : '') + '" data-id="' + t.id + '">' +
+    '<td><input type="checkbox" data-act="toggle"' + (t.done ? ' checked' : '') + ' aria-label="Done"></td>' +
+    '<td><span data-act="edit" title="Double-click to edit">' + esc(t.text) + '</span></td>' +
+    '<td><button class="secondary" data-act="del" style="padding:2px 8px" aria-label="Delete">✕</button></td></tr>'
+  ).join('') : '<tr><td class="muted">Nothing here.</td></tr>';
+  const left = tasks.filter(t => !t.done).length;
+  document.getElementById('summary').textContent = left + ' of ' + tasks.length + ' task' + (tasks.length === 1 ? '' : 's') + ' remaining';
+  document.querySelectorAll('[data-filter]').forEach(b => b.className = b.dataset.filter === filter ? '' : 'secondary');
+}
+function find(el) { const tr = el.closest('tr'); return tr && tasks.find(t => String(t.id) === tr.dataset.id); }
+document.getElementById('addForm').onsubmit = e => {
+  e.preventDefault();
+  const inp = document.getElementById('newTask'), text = inp.value.trim();
+  if (!text) return;
+  tasks.push({ id: Date.now() + Math.random(), text, done: false });
+  inp.value = ''; save(); render();
+};
+document.getElementById('list').addEventListener('click', e => {
+  const t = find(e.target); if (!t) return;
+  if (e.target.dataset.act === 'toggle') { t.done = e.target.checked; save(); render(); }
+  if (e.target.dataset.act === 'del') { tasks = tasks.filter(x => x !== t); save(); render(); }
+});
+document.getElementById('list').addEventListener('dblclick', e => {
+  const t = find(e.target); if (!t || e.target.dataset.act !== 'edit') return;
+  const inp = document.createElement('input');
+  inp.value = t.text; inp.maxLength = 300;
+  e.target.replaceWith(inp); inp.focus(); inp.select();
+  let finished = false;
+  const finish = ok => {
+    if (finished) return; finished = true;
+    const v = inp.value.trim();
+    if (ok && v) { t.text = v; save(); }
+    render();
+  };
+  inp.onkeydown = ev => { if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); };
+  inp.onblur = () => finish(true);
+});
+document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
+document.getElementById('clearDone').onclick = () => { tasks = tasks.filter(t => !t.done); save(); render(); };
+render();
+</script>
+</body>
+</html>

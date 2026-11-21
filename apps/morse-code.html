@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse Code Translator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Morse Code Translator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert text to Morse code and back, with audio</p>
+    <div class="grid2">
+      <div><label for="text">Text</label><textarea id="text">SOS Hello World</textarea></div>
+      <div><label for="morse">Morse code (letters separated by spaces, words by " / ")</label><textarea id="morse"></textarea></div>
+    </div>
+    <p class="muted" id="err"></p>
+    <div class="row">
+      <div><label for="wpm">Speed: <span id="wpmV">18</span> WPM</label><input id="wpm" type="range" min="5" max="40" value="18" style="width:100%"></div>
+      <div><label for="freq">Tone: <span id="freqV">600</span> Hz</label><input id="freq" type="range" min="300" max="1200" step="10" value="600" style="width:100%"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="play">▶ Play audio</button>
+      <button class="secondary" id="stop">⏹ Stop</button>
+      <button class="secondary" id="copyM">Copy Morse</button>
+      <button class="secondary" id="copyT">Copy text</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const M = { A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+  0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.',
+  '.':'.-.-.-',',':'--..--','?':'..--..',"'":'.----.','!':'-.-.--','/':'-..-.','(':'-.--.',')':'-.--.-','&':'.-...',':':'---...',';':'-.-.-.','=':'-...-','+':'.-.-.','-':'-....-','_':'..--.-','"':'.-..-.','$':'...-..-','@':'.--.-.' };
+const R = Object.fromEntries(Object.entries(M).map(([k, v]) => [v, k]));
+function toMorse(t){
+  const bad = new Set();
+  const out = t.toUpperCase().trim().split(/\s+/).filter(Boolean).map(w =>
+    Array.from(w).map(c => { if (M[c]) return M[c]; bad.add(c); return null; }).filter(Boolean).join(' ')).filter(Boolean).join(' / ');
+  return { out, bad };
+}
+function fromMorse(m){
+  const bad = new Set();
+  const norm = m.replace(/[—–_]/g, '-').replace(/[·•]/g, '.');
+  const out = norm.trim().split(/\s*[\/|]\s*|\s{3,}|\n+/).map(w =>
+    w.trim().split(/\s+/).filter(Boolean).map(c => { if (R[c]) return R[c]; bad.add(c); return '?'; }).join('')).join(' ');
+  return { out, bad };
+}
+function showErr(bad, what){ $('err').textContent = bad.size ? `Skipped unknown ${what}: ${[...bad].join(' ')}` : ''; }
+$('text').addEventListener('input', () => { const r = toMorse($('text').value); $('morse').value = r.out; showErr(r.bad, 'characters'); });
+$('morse').addEventListener('input', () => {
+  if (/[^.\-\s\/|—–_·•]/.test($('morse').value)) { $('err').textContent = 'Morse code may only contain dots, dashes, spaces and slashes.'; return; }
+  const r = fromMorse($('morse').value); $('text').value = r.out; showErr(r.bad, 'codes (shown as ?)');
+});
+['wpm', 'freq'].forEach(id => $(id).addEventListener('input', () => { $('wpmV').textContent = $('wpm').value; $('freqV').textContent = $('freq').value; }));
+let ctx = null, osc = null;
+function stop(){ if (osc) { try { osc.stop(); } catch (e) {} osc = null; } }
+$('play').onclick = () => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { $('err').textContent = 'Audio is not supported in this browser.'; return; }
+  stop();
+  ctx = ctx || new AC(); ctx.resume();
+  const unit = 1.2 / +$('wpm').value;
+  const gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination);
+  osc = ctx.createOscillator(); osc.frequency.value = +$('freq').value; osc.connect(gain);
+  let t = ctx.currentTime + 0.05;
+  const tone = d => { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(0.5, t + 0.005); gain.gain.setValueAtTime(0.5, t + d - 0.005); gain.gain.linearRampToValueAtTime(0, t + d); t += d; };
+  const words = $('morse').value.trim().split(/\s*\/\s*/);
+  words.forEach((w, wi) => {
+    w.split(/\s+/).forEach((ch, ci) => {
+      Array.from(ch).forEach(s => { if (s === '.') tone(unit); else if (s === '-') tone(unit * 3); t += unit; });
+      t += unit * 2;
+    });
+    t += unit * 4;
+  });
+  if (t - ctx.currentTime < 0.1) { $('err').textContent = 'Nothing to play.'; return; }
+  osc.start(); osc.stop(t);
+};
+$('stop').onclick = stop;
+function copy(btn, val, label){
+  navigator.clipboard.writeText(val).then(() => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = label, 1200); }).catch(() => btn.textContent = 'Copy failed');
+}
+$('copyM').onclick = () => copy($('copyM'), $('morse').value, 'Copy Morse');
+$('copyT').onclick = () => copy($('copyT'), $('text').value, 'Copy text');
+$('text').dispatchEvent(new Event('input'));
+</script>
+</body>
+</html>

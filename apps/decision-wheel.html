@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Wheel · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.wheelWrap{position:relative;max-width:420px;margin:0 auto}
+#wheel{width:100%;height:auto;display:block}
+.pointer{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid var(--danger);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Decision Wheel</h1></header>
+<main>
+  <div class="grid2">
+    <div class="card">
+      <p class="muted">Spin a wheel to pick from options</p>
+      <label for="opts">Options (one per line)</label>
+      <textarea id="opts" style="font-family:inherit"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="secondary" id="shuffle">Shuffle</button>
+        <label style="margin:0"><input type="checkbox" id="removeWin"> Remove winner after spin</label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="wheelWrap"><div class="pointer"></div><canvas id="wheel" width="600" height="600"></canvas></div>
+      <button id="spin" style="width:100%;margin-top:14px">Spin!</button>
+      <div class="big" id="result" style="font-size:1.6rem;margin-top:12px">&nbsp;</div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-decision-wheel';
+const canvas = $('wheel'), g = canvas.getContext('2d');
+const COLORS = ['#6c8cff', '#4fd1c5', '#f6ad55', '#fc8181', '#b794f4', '#68d391', '#f687b3', '#63b3ed', '#ecc94b', '#a0aec0'];
+let angle = 0, spinning = false;
+try { $('opts').value = localStorage.getItem(KEY) || ''; } catch (e) {}
+if (!$('opts').value.trim()) $('opts').value = 'Pizza\nSushi\nTacos\nBurgers\nSalad\nPasta';
+const options = () => $('opts').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 100);
+function draw() {
+  const list = options(), n = list.length, W = canvas.width, c = W / 2, r = c - 8;
+  g.clearRect(0, 0, W, W);
+  if (!n) {
+    g.fillStyle = '#888'; g.font = '28px system-ui'; g.textAlign = 'center'; g.fillText('Add some options', c, c); return;
+  }
+  const seg = Math.PI * 2 / n;
+  for (let i = 0; i < n; i++) {
+    const a0 = angle + i * seg - Math.PI / 2;
+    g.beginPath(); g.moveTo(c, c); g.arc(c, c, r, a0, a0 + seg); g.closePath();
+    g.fillStyle = COLORS[(n > 1 && i === n - 1 && n % COLORS.length === 1) ? 1 : i % COLORS.length]; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.stroke();
+    g.save(); g.translate(c, c); g.rotate(a0 + seg / 2);
+    g.fillStyle = '#111'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.font = '600 ' + Math.max(12, Math.min(30, 300 / n + 8)) + 'px system-ui';
+    let t = list[i]; while (t.length > 1 && g.measureText(t).width > r - 50) t = t.slice(0, -1);
+    g.fillText(t === list[i] ? t : t + '…', r - 18, 0); g.restore();
+  }
+  g.beginPath(); g.arc(c, c, 26, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#333'; g.stroke();
+}
+function winnerIndex(n) {
+  const seg = Math.PI * 2 / n;
+  const a = ((-angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  return Math.floor(a / seg) % n;
+}
+function spin() {
+  const list = options();
+  if (spinning) return;
+  if (list.length < 2) { $('result').textContent = 'Add at least 2 options'; return; }
+  spinning = true; $('spin').disabled = true; $('result').innerHTML = '&nbsp;';
+  const rnd = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+  const start = angle, delta = Math.PI * 2 * (5 + Math.floor(rnd * 3)) + rnd * Math.PI * 2;
+  const dur = 4000, t0 = performance.now();
+  (function frame(t) {
+    const p = Math.min(1, (t - t0) / dur), ease = 1 - Math.pow(1 - p, 4);
+    angle = start + delta * ease; draw();
+    if (p < 1) return requestAnimationFrame(frame);
+    angle %= Math.PI * 2;
+    const w = winnerIndex(list.length);
+    $('result').textContent = '🎉 ' + list[w];
+    spinning = false; $('spin').disabled = false;
+    if ($('removeWin').checked) { list.splice(w, 1); $('opts').value = list.join('\n'); save(); setTimeout(draw, 800); }
+  })(t0);
+}
+const save = () => { try { localStorage.setItem(KEY, $('opts').value); } catch (e) {} };
+$('opts').oninput = () => { save(); if (!spinning) draw(); };
+$('spin').onclick = spin;
+canvas.onclick = spin;
+$('shuffle').onclick = () => {
+  const l = options();
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  $('opts').value = l.join('\n'); save(); draw();
+};
+draw();
+</script>
+</body>
+</html>

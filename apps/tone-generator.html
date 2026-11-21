@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tone Generator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Tone Generator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Play sine, square and other waveforms</p>
+    <div class="big"><span id="fv">440</span> Hz</div>
+    <p class="muted" style="text-align:center;margin-top:0" id="note"></p>
+    <label for="freq">Frequency (logarithmic slider, 20 Hz – 20 kHz)</label>
+    <input type="range" id="freq" min="0" max="1000" style="width:100%">
+    <div class="row">
+      <div><label for="num">Exact Hz</label><input type="number" id="num" min="20" max="20000" step="any" value="440"></div>
+      <div><label for="wave">Waveform</label><select id="wave"><option>sine</option><option>square</option><option>sawtooth</option><option>triangle</option></select></div>
+      <div><label for="vol">Volume: <span id="vv">30</span>%</label><input type="range" id="vol" min="0" max="100" value="30" style="width:100%"></div>
+      <div><label for="bal">Balance: <span id="bv">C</span></label><input type="range" id="bal" min="-100" max="100" value="0" style="width:100%"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="play" style="flex:0 0 140px">▶ Play</button>
+      <button class="secondary" data-f="0.5">÷2 (octave down)</button><button class="secondary" data-f="2">×2 (octave up)</button>
+      <button class="secondary" data-hz="261.63">C4</button><button class="secondary" data-hz="440">A4</button><button class="secondary" data-hz="1000">1 kHz</button>
+    </div>
+    <canvas id="scope" width="860" height="140" style="width:100%;margin-top:14px;background:var(--panel2)"></canvas>
+    <p class="muted">⚠️ Start with low volume, especially with headphones. High frequencies may be inaudible but still loud.</p>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let ac = null, osc = null, gain = null, pan = null, an = null, raf = 0;
+const MIN = 20, MAX = 20000, toSlider = f => Math.round(1000 * Math.log(f / MIN) / Math.log(MAX / MIN)), fromSlider = v => MIN * Math.pow(MAX / MIN, v / 1000);
+const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+function setFreq(f, from) {
+  if (!isFinite(f)) return; f = Math.min(MAX, Math.max(MIN, f));
+  $('fv').textContent = f < 100 ? f.toFixed(1) : Math.round(f);
+  if (from !== 'num') $('num').value = +f.toFixed(2);
+  if (from !== 'slider') $('freq').value = toSlider(f);
+  const n = Math.round(12 * Math.log2(f / 440)) + 69, cents = Math.round(1200 * Math.log2(f / (440 * Math.pow(2, (n - 69) / 12))));
+  $('note').textContent = `Nearest note: ${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1} (${cents >= 0 ? '+' : ''}${cents} cents)`;
+  if (osc) osc.frequency.setTargetAtTime(f, ac.currentTime, 0.01);
+}
+const curFreq = () => +$('num').value || 440;
+function vol() { const v = $('vol').value / 100; return v * v * 0.5; }
+function start() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) { $('note').textContent = 'Web Audio is not supported in this browser.'; return; }
+  osc = ac.createOscillator(); gain = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048;
+  osc.type = $('wave').value; osc.frequency.value = curFreq();
+  gain.gain.setValueAtTime(0, ac.currentTime); gain.gain.linearRampToValueAtTime(vol(), ac.currentTime + 0.05);
+  osc.connect(gain); let node = gain;
+  if (ac.createStereoPanner) { pan = ac.createStereoPanner(); pan.pan.value = $('bal').value / 100; gain.connect(pan); node = pan; }
+  node.connect(an); an.connect(ac.destination); osc.start();
+  $('play').textContent = '■ Stop'; scope();
+}
+function stop() {
+  if (!osc) return; const o = osc, t = ac.currentTime;
+  gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + 0.05);
+  o.stop(t + 0.06); osc = null; $('play').textContent = '▶ Play'; cancelAnimationFrame(raf);
+}
+function scope() {
+  const c = $('scope'), x = c.getContext('2d'), buf = new Float32Array(an.fftSize);
+  const loop = () => {
+    if (!osc) return; an.getFloatTimeDomainData(buf);
+    x.clearRect(0, 0, c.width, c.height); x.strokeStyle = '#6c8cff'; x.lineWidth = 2; x.beginPath();
+    let s = 0; for (let i = 1; i < buf.length / 2; i++) if (buf[i - 1] < 0 && buf[i] >= 0) { s = i; break; }
+    for (let i = 0; i < c.width; i++) { const v = buf[s + i] || 0, y = c.height / 2 - v * c.height * 0.45 / Math.max(0.01, vol()); i ? x.lineTo(i, y) : x.moveTo(i, y); }
+    x.stroke(); raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+$('play').onclick = () => osc ? stop() : start();
+$('freq').oninput = () => setFreq(fromSlider(+$('freq').value), 'slider');
+$('num').oninput = () => { const f = parseFloat($('num').value); if (f >= MIN && f <= MAX) setFreq(f, 'num'); };
+$('wave').onchange = () => { if (osc) osc.type = $('wave').value; };
+$('vol').oninput = () => { $('vv').textContent = $('vol').value; if (gain) gain.gain.setTargetAtTime(vol(), ac.currentTime, 0.02); };
+$('bal').oninput = () => { const b = +$('bal').value; $('bv').textContent = b === 0 ? 'C' : (b < 0 ? 'L ' : 'R ') + Math.abs(b); if (pan) pan.pan.value = b / 100; };
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => setFreq(curFreq() * +b.dataset.f));
+document.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => setFreq(+b.dataset.hz));
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } });
+setFreq(440);
+</script>
+</body>
+</html>

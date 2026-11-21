@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Color Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert HEX, RGB and HSL colors</p>
+    <div class="row">
+      <div><label for="picker">Pick</label><input id="picker" type="color" value="#6c8cff" style="width:100%;height:44px;padding:2px"></div>
+      <div style="flex:3 1 260px"><label for="any">Paste any color (hex, rgb(), hsl(), or CSS name)</label><input id="any" value="#6c8cff"></div>
+    </div>
+    <p id="status" class="muted"></p>
+    <div id="swatch" style="height:90px;border-radius:8px;border:1px solid var(--border)"></div>
+  </div>
+  <div class="card" id="outs"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const FORMATS = ['HEX', 'RGB', 'HSL', 'HSV', 'CMYK'];
+$('outs').innerHTML = FORMATS.map(f => `<div class="row" style="margin-bottom:8px"><strong style="flex:0 0 60px">${f}</strong>
+  <div class="output" id="o${f}" style="flex:5 1 200px;min-height:0;padding:8px"></div>
+  <button class="secondary copy" data-f="${f}" style="flex:0 0 auto">Copy</button></div>`).join('');
+function parseColor(str) {
+  const s = str.trim();
+  if (!s) return null;
+  // Let the browser parse any CSS color via a canvas
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.fillStyle = '#010203'; ctx.fillStyle = s;
+  const a = ctx.fillStyle;
+  ctx.fillStyle = '#030201'; ctx.fillStyle = s;
+  if (a !== ctx.fillStyle) return null; // invalid: fillStyle was not changed
+  let m;
+  if ((m = /^#([0-9a-f]{6})$/i.exec(a))) return { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4), 16), a: 1 };
+  if ((m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(a))) return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+  return null;
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > .5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) h = (max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  return [Math.round(h), Math.round(max ? d / max * 100 : 0), Math.round(max * 100)];
+}
+const hex2 = n => n.toString(16).padStart(2, '0');
+function show(c) {
+  const { r, g, b, a } = c;
+  const [h, s, l] = rgbToHsl(r, g, b), [hv, sv, v] = rgbToHsv(r, g, b);
+  const k = 1 - Math.max(r, g, b) / 255;
+  const cm = x => k === 1 ? 0 : Math.round((1 - x / 255 - k) / (1 - k) * 100);
+  const alpha = a < 1;
+  const hex = '#' + hex2(r) + hex2(g) + hex2(b) + (alpha ? hex2(Math.round(a * 255)) : '');
+  $('oHEX').textContent = hex;
+  $('oRGB').textContent = alpha ? `rgba(${r}, ${g}, ${b}, ${a})` : `rgb(${r}, ${g}, ${b})`;
+  $('oHSL').textContent = alpha ? `hsla(${h}, ${s}%, ${l}%, ${a})` : `hsl(${h}, ${s}%, ${l}%)`;
+  $('oHSV').textContent = `hsv(${hv}, ${sv}%, ${v}%)`;
+  $('oCMYK').textContent = `cmyk(${cm(r)}%, ${cm(g)}%, ${cm(b)}%, ${Math.round(k * 100)}%)`;
+  $('swatch').style.background = $('oRGB').textContent;
+  $('picker').value = '#' + hex2(r) + hex2(g) + hex2(b);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  $('status').textContent = `✓ Valid color · ${lum > .5 ? 'light' : 'dark'} (use ${lum > .5 ? 'black' : 'white'} text on it)`;
+  $('status').style.color = '';
+}
+function fromText() {
+  const c = parseColor($('any').value);
+  if (!c) { $('status').textContent = '✗ Unrecognized color'; $('status').style.color = 'var(--danger)'; return; }
+  show(c);
+}
+$('any').addEventListener('input', fromText);
+$('picker').addEventListener('input', () => { $('any').value = $('picker').value; fromText(); });
+document.querySelectorAll('.copy').forEach(btn => btn.onclick = () => {
+  navigator.clipboard.writeText($('o' + btn.dataset.f).textContent).then(() => {
+    btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+});
+fromText();
+</script>
+</body>
+</html>

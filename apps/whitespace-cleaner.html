@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespace Cleaner · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Whitespace Cleaner</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Trim, collapse spaces and remove blank lines</p>
+    <div class="row">
+      <label><input type="checkbox" id="trim" checked> Trim each line</label>
+      <label><input type="checkbox" id="collapse" checked> Collapse multiple spaces</label>
+      <label><input type="checkbox" id="tabs" checked> Tabs → spaces</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="blank" checked> Remove all blank lines</label>
+      <label><input type="checkbox" id="multi"> Collapse multiple blank lines into one</label>
+      <label><input type="checkbox" id="join"> Join into a single line</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="nbsp" checked> Replace non-breaking / zero-width spaces</label>
+    </div>
+    <div class="grid2">
+      <div><label for="in">Input</label><textarea id="in">   Hello     world!
+
+
+	This   line has	tabs and   extra spaces.
+
+
+
+  Last line.   </textarea></div>
+      <div><label for="out">Cleaned</label><textarea id="out" readonly></textarea></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted" id="info"></span>
+      <button id="copy" style="flex:0 0 auto">Copy result</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const opts = ['trim', 'collapse', 'tabs', 'blank', 'multi', 'join', 'nbsp'];
+function update(){
+  const o = {}; opts.forEach(k => o[k] = $(k).checked);
+  let t = $('in').value.replace(/\r\n?/g, '\n');
+  const before = t.length;
+  if (o.nbsp) t = t.replace(/[  -   　]/g, ' ').replace(/[​-‍﻿]/g, '');
+  if (o.tabs) t = t.replace(/\t/g, ' ');
+  let lines = t.split('\n');
+  if (o.collapse) lines = lines.map(l => l.replace(/[ \t]{2,}/g, ' '));
+  if (o.trim) lines = lines.map(l => l.trim());
+  if (o.blank) lines = lines.filter(l => l.trim());
+  else if (o.multi) lines = lines.filter((l, i) => l.trim() || (i > 0 && lines[i - 1].trim()));
+  t = o.join ? lines.map(l => l.trim()).filter(Boolean).join(' ') : lines.join('\n');
+  if (o.trim) t = t.replace(/^\n+|\n+$/g, '');
+  $('out').value = t;
+  $('info').textContent = `${before} → ${t.length} characters (${before - t.length} removed)`;
+}
+$('multi').addEventListener('change', () => { if ($('multi').checked) $('blank').checked = false; });
+$('blank').addEventListener('change', () => { if ($('blank').checked) $('multi').checked = false; });
+['in', ...opts].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').value).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy result', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+update();
+</script>
+</body>
+</html>

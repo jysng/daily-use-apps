@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Percentage Calculator · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Percentage Calculator</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Percent of, percent change and more</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>What is X% of Y?</h3>
+      <div class="row"><div><label>X (%)</label><input type="number" id="a1" value="15"></div><div><label>Y</label><input type="number" id="a2" value="200"></div></div>
+      <div class="output" id="o1"></div>
+    </div>
+    <div class="card">
+      <h3>X is what % of Y?</h3>
+      <div class="row"><div><label>X</label><input type="number" id="b1" value="30"></div><div><label>Y</label><input type="number" id="b2" value="120"></div></div>
+      <div class="output" id="o2"></div>
+    </div>
+    <div class="card">
+      <h3>Percent change from X to Y</h3>
+      <div class="row"><div><label>From</label><input type="number" id="c1" value="80"></div><div><label>To</label><input type="number" id="c2" value="100"></div></div>
+      <div class="output" id="o3"></div>
+    </div>
+    <div class="card">
+      <h3>Increase / decrease X by Y%</h3>
+      <div class="row"><div><label>Value</label><input type="number" id="d1" value="50"></div><div><label>Percent (%)</label><input type="number" id="d2" value="20"></div></div>
+      <div class="output" id="o4"></div>
+    </div>
+    <div class="card">
+      <h3>X is Y% of what?</h3>
+      <div class="row"><div><label>X</label><input type="number" id="e1" value="25"></div><div><label>Y (%)</label><input type="number" id="e2" value="20"></div></div>
+      <div class="output" id="o5"></div>
+    </div>
+    <div class="card">
+      <h3>Percentage difference</h3>
+      <div class="row"><div><label>A</label><input type="number" id="f1" value="40"></div><div><label>B</label><input type="number" id="f2" value="50"></div></div>
+      <div class="output" id="o6"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const n = id => { const v = $(id).value.trim(); return v === '' ? NaN : Number(v); };
+const f = v => v.toLocaleString(undefined, { maximumFractionDigits: 6 });
+const BAD = 'Enter valid numbers.';
+function set(id, fn) { try { const r = fn(); $(id).textContent = r; } catch (e) { $(id).textContent = e.message || BAD; } }
+function need(...v) { if (v.some(x => !isFinite(x))) throw Error(BAD); }
+function calc() {
+  set('o1', () => { const x = n('a1'), y = n('a2'); need(x, y); return `${f(x)}% of ${f(y)} = ${f(x / 100 * y)}`; });
+  set('o2', () => { const x = n('b1'), y = n('b2'); need(x, y); if (y === 0) throw Error('Y cannot be zero.'); return `${f(x)} is ${f(x / y * 100)}% of ${f(y)}`; });
+  set('o3', () => { const x = n('c1'), y = n('c2'); need(x, y); if (x === 0) throw Error('Starting value cannot be zero.'); const c = (y - x) / Math.abs(x) * 100; return `${c >= 0 ? 'Increase' : 'Decrease'} of ${f(Math.abs(c))}% (${c >= 0 ? '+' : '−'}${f(Math.abs(y - x))})`; });
+  set('o4', () => { const x = n('d1'), p = n('d2'); need(x, p); return `+${f(p)}% → ${f(x * (1 + p / 100))}\n−${f(p)}% → ${f(x * (1 - p / 100))}`; });
+  set('o5', () => { const x = n('e1'), p = n('e2'); need(x, p); if (p === 0) throw Error('Percent cannot be zero.'); return `${f(x)} is ${f(p)}% of ${f(x / (p / 100))}`; });
+  set('o6', () => { const a = n('f1'), b = n('f2'); need(a, b); const avg = (Math.abs(a) + Math.abs(b)) / 2; if (avg === 0) throw Error('Both values are zero.'); return `Difference: ${f(Math.abs(a - b) / avg * 100)}%`; });
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>

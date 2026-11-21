@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find &amp; Replace · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>mark{background:rgba(108,140,255,.35);color:inherit;border-radius:3px}</style>
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Find &amp; Replace</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Find and replace text with optional regex</p>
+    <div class="row">
+      <div><label for="find">Find</label><input id="find" value="cat"></div>
+      <div><label for="rep">Replace with</label><input id="rep" value="dog"></div>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="regex"> Regular expression</label>
+      <label><input type="checkbox" id="ci" checked> Ignore case</label>
+      <label><input type="checkbox" id="whole"> Whole words</label>
+    </div>
+    <p class="muted" style="font-size:.85rem">With regex on, use $1, $2… in the replacement for capture groups.</p>
+    <label for="in">Text</label>
+    <textarea id="in">The cat sat on the mat. Another Cat chased the first cat.
+Concatenate is not a cat.</textarea>
+  </div>
+  <div class="card">
+    <p id="info" class="muted"></p>
+    <label>Matches</label>
+    <div class="output" id="hl"></div>
+    <label>Result</label>
+    <div class="output" id="out"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" style="flex:0 0 auto">Copy result</button>
+      <button class="secondary" id="apply" style="flex:0 0 auto">Use result as input</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function build(){
+  const f = $('find').value;
+  if (!f) return null;
+  let src = $('regex').checked ? f : reEsc(f);
+  if ($('whole').checked) src = '\\b(?:' + src + ')\\b';
+  return new RegExp(src, 'g' + ($('ci').checked ? 'i' : ''));
+}
+function update(){
+  const text = $('in').value;
+  let re;
+  try { re = build(); }
+  catch (e) { $('info').textContent = e.message; $('hl').textContent = text; $('out').textContent = text; return; }
+  if (!re) { $('info').textContent = 'Enter something to find.'; $('hl').textContent = text; $('out').textContent = text; return; }
+  let html = '', last = 0, count = 0, m;
+  while ((m = re.exec(text)) !== null) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    html += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = m.index + m[0].length; count++;
+    if (count > 10000) break;
+  }
+  html += esc(text.slice(last));
+  $('hl').innerHTML = html;
+  let rep = $('rep').value;
+  if (!$('regex').checked) rep = rep.replace(/\$/g, '$$$$');
+  re.lastIndex = 0;
+  $('out').textContent = text.replace(re, rep);
+  $('info').textContent = count + ' match' + (count === 1 ? '' : 'es') + ' found.';
+}
+['find', 'rep', 'regex', 'ci', 'whole', 'in'].forEach(id => $(id).addEventListener('input', update));
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent).then(() => {
+  $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy result', 1200);
+}).catch(() => $('copy').textContent = 'Copy failed');
+$('apply').onclick = () => { $('in').value = $('out').textContent; update(); };
+update();
+</script>
+</body>
+</html>

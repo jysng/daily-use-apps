@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV to JSON · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>CSV to JSON</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Convert CSV data to JSON</p>
+    <label for="inp">CSV</label>
+    <textarea id="inp">id,name,email,active,score
+1,Alice,alice@example.com,true,92.5
+2,"Bob, Jr.",bob@example.com,false,78
+3,"Carol ""CJ""",carol@example.com,true,</textarea>
+    <div class="row" style="margin-top:10px">
+      <div><label for="delim">Delimiter</label>
+        <select id="delim"><option value="auto">Auto-detect</option><option value=",">Comma ,</option><option value=";">Semicolon ;</option><option value="&#9;">Tab</option><option value="|">Pipe |</option></select></div>
+      <div><label for="shape">Output</label>
+        <select id="shape"><option value="obj">Array of objects</option><option value="arr">Array of arrays</option></select></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label style="margin:0"><input type="checkbox" id="hdr" checked> First row is header</label>
+      <label style="margin:0"><input type="checkbox" id="types" checked> Convert numbers/booleans/null</label>
+      <label style="margin:0"><input type="checkbox" id="pretty" checked> Pretty print</label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row"><strong id="status" class="muted"></strong><button id="copy" class="secondary" style="flex:0 0 auto">Copy</button></div>
+    <div id="out" class="output" style="margin-top:8px"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function parseCSV(text, d) {
+  const rows = []; let row = [], field = '', q = false, i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"' && field === '') q = true;
+    else if (c === d) { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+    i++;
+  }
+  if (q) throw new Error('Unterminated quoted field');
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => !(r.length === 1 && r[0] === ''));
+}
+function detect(text) {
+  const first = text.split(/\r?\n/)[0];
+  const cands = [',', ';', '\t', '|'];
+  return cands.reduce((best, c) => first.split(c).length > first.split(best).length ? c : best, ',');
+}
+function conv(v) {
+  if (!$('types').checked) return v;
+  if (v === '') return null;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (v === 'null') return null;
+  if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(v)) return Number(v);
+  return v;
+}
+function run() {
+  const text = $('inp').value;
+  try {
+    if (!text.trim()) throw new Error('Enter some CSV');
+    const d = $('delim').value === 'auto' ? detect(text) : $('delim').value;
+    const rows = parseCSV(text, d);
+    let result;
+    if ($('shape').value === 'arr') result = rows.map(r => r.map(conv));
+    else {
+      let header = $('hdr').checked ? rows.shift() : rows[0].map((_, i) => 'col' + (i + 1));
+      header = header.map((h, i) => h.trim() || 'col' + (i + 1));
+      result = rows.map(r => Object.fromEntries(header.map((h, i) => [h, conv(r[i] ?? '')])));
+    }
+    $('out').textContent = JSON.stringify(result, null, $('pretty').checked ? 2 : 0);
+    const name = { ',': 'comma', ';': 'semicolon', '\t': 'tab', '|': 'pipe' }[d];
+    $('status').textContent = `✓ ${result.length} records · ${name}-delimited`;
+    $('status').style.color = 'var(--accent2)';
+  } catch (e) {
+    $('out').textContent = '';
+    $('status').textContent = '✗ ' + e.message; $('status').style.color = 'var(--danger)';
+  }
+}
+document.querySelectorAll('textarea,select,input').forEach(el => el.addEventListener('input', run));
+$('copy').onclick = function () {
+  navigator.clipboard.writeText($('out').textContent).then(() => {
+    this.textContent = 'Copied!'; setTimeout(() => this.textContent = 'Copy', 1200);
+  }).catch(() => alert('Copy failed'));
+};
+run();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Converter · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Case Converter</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">UPPER, lower, Title, camelCase, snake_case and more</p>
+    <label for="txt">Input text</label>
+    <textarea id="txt" style="min-height:90px">Hello world, this is a Case Converter example</textarea>
+  </div>
+  <div class="card">
+    <table><tbody id="out"></tbody></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const small = new Set(['a','an','and','as','at','but','by','for','in','nor','of','on','or','the','to','up','via','with']);
+function words(s){
+  return s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+const cap = w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+const conv = {
+  'UPPER CASE': s => s.toUpperCase(),
+  'lower case': s => s.toLowerCase(),
+  'Title Case': s => s.toLowerCase().replace(/[\p{L}\p{N}']+/gu, (w, i) => (i > 0 && small.has(w)) ? w : cap(w)),
+  'Sentence case': s => s.toLowerCase().replace(/(^\s*\p{L}|[.!?]\s+\p{L})/gu, m => m.toUpperCase()),
+  'camelCase': s => words(s).map((w, i) => i ? cap(w) : w.toLowerCase()).join(''),
+  'PascalCase': s => words(s).map(cap).join(''),
+  'snake_case': s => words(s).map(w => w.toLowerCase()).join('_'),
+  'CONSTANT_CASE': s => words(s).map(w => w.toUpperCase()).join('_'),
+  'kebab-case': s => words(s).map(w => w.toLowerCase()).join('-'),
+  'dot.case': s => words(s).map(w => w.toLowerCase()).join('.'),
+  'aLtErNaTiNg': s => [...s].map((c, i) => i % 2 ? c.toUpperCase() : c.toLowerCase()).join(''),
+  'iNVERSE': s => [...s].map(c => c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()).join('')
+};
+let results = [];
+function update(){
+  const t = $('txt').value;
+  results = Object.entries(conv).map(([k, f]) => { try { return [k, f(t)]; } catch (e) { return [k, '(error)']; } });
+  $('out').innerHTML = results.map(([k, v], i) =>
+    `<tr><th style="width:150px">${esc(k)}</th><td class="output" style="border:none">${esc(v)}</td>
+     <td style="width:80px"><button class="secondary" data-i="${i}">Copy</button></td></tr>`).join('');
+}
+$('out').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  navigator.clipboard.writeText(results[b.dataset.i][1]).then(() => {
+    b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy', 1200);
+  }).catch(() => { b.textContent = 'Failed'; });
+});
+$('txt').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>

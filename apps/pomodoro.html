@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomodoro Timer · Utility Apps</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="topbar"><a href="../index.html">← All tools</a><h1>Pomodoro Timer</h1></header>
+<main>
+  <div class="card">
+    <p class="muted">Focus and break intervals</p>
+    <div class="row">
+      <button class="secondary" data-mode="focus">Focus</button>
+      <button class="secondary" data-mode="short">Short break</button>
+      <button class="secondary" data-mode="long">Long break</button>
+    </div>
+    <p id="modeLabel" style="text-align:center;margin:16px 0 0;font-weight:600">Focus</p>
+    <div class="big" id="display">25:00</div>
+    <div class="row" style="margin-top:12px">
+      <button id="startBtn">Start</button>
+      <button id="skipBtn" class="secondary">Skip</button>
+      <button id="resetBtn" class="secondary">Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid2">
+      <div class="stat"><b id="doneToday">0</b>Focus sessions today</div>
+      <div class="stat"><b id="untilLong">4</b>Sessions until long break</div>
+    </div>
+    <div class="row">
+      <div><label for="focusMin">Focus (min)</label><input id="focusMin" type="number" min="1" max="180" value="25"></div>
+      <div><label for="shortMin">Short break (min)</label><input id="shortMin" type="number" min="1" max="60" value="5"></div>
+      <div><label for="longMin">Long break (min)</label><input id="longMin" type="number" min="1" max="120" value="15"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'ua-pomodoro';
+const labels = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+let state = { focus: 25, short: 5, long: 15, day: '', done: 0, cycle: 0 };
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+const today = new Date().toDateString();
+if (state.day !== today) { state.day = today; state.done = 0; }
+let mode = 'focus', remaining = 0, endAt = 0, timer = null, ctx = null;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function mins(m) { const v = Math.floor(Number(state[m])); return v > 0 ? v : ({ focus: 25, short: 5, long: 15 })[m]; }
+function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); }
+function render() {
+  $('display').textContent = fmt(remaining);
+  $('modeLabel').textContent = labels[mode];
+  $('doneToday').textContent = state.done;
+  $('untilLong').textContent = 4 - (state.cycle % 4);
+  document.querySelectorAll('[data-mode]').forEach(b => b.className = b.dataset.mode === mode ? '' : 'secondary');
+  document.title = (timer ? fmt(remaining) + ' ' + labels[mode] + ' · ' : '') + 'Pomodoro Timer · Utility Apps';
+}
+function chime() {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  [523.25, 659.25, 783.99].forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = f; o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, t + i * 0.2);
+    g.gain.exponentialRampToValueAtTime(0.3, t + i * 0.2 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.2 + 0.8);
+    o.connect(g).connect(ctx.destination); o.start(t + i * 0.2); o.stop(t + i * 0.2 + 0.85);
+  });
+}
+function setMode(m) { clearInterval(timer); timer = null; mode = m; remaining = mins(m) * 60; $('startBtn').textContent = 'Start'; render(); }
+function complete(auto) {
+  if (mode === 'focus') {
+    if (auto) { state.done++; state.cycle++; save(); }
+    setMode(state.cycle % 4 === 0 && state.cycle > 0 ? 'long' : 'short');
+  } else setMode('focus');
+  if (auto) chime();
+}
+function start() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) { ctx = null; }
+  endAt = Date.now() + remaining * 1000;
+  timer = setInterval(() => { remaining = (endAt - Date.now()) / 1000; if (remaining <= 0) complete(true); else render(); }, 250);
+  $('startBtn').textContent = 'Pause'; render();
+}
+$('startBtn').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('startBtn').textContent = 'Resume'; render(); } else start(); };
+$('skipBtn').onclick = () => complete(false);
+$('resetBtn').onclick = () => setMode(mode);
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+['focus', 'short', 'long'].forEach(m => {
+  const el = $(m + 'Min'); el.value = mins(m);
+  el.addEventListener('change', () => {
+    const v = Math.floor(Number(el.value));
+    if (!(v > 0)) { el.value = mins(m); return; }
+    state[m] = Math.min(v, 600); el.value = state[m]; save();
+    if (!timer && mode === m) setMode(m);
+  });
+});
+setMode('focus');
+</script>
+</body>
+</html>
