@@ -17,6 +17,9 @@
 .app:hover{transform:translateY(-2px);border-color:var(--accent)}
 .app .ico{font-size:1.8rem}.app h3{margin:6px 0 4px;font-size:1rem}.app p{margin:0;font-size:.85rem;color:var(--muted)}
 #search{max-width:480px;display:block;margin:0 auto}
+.footer{text-align:center}
+.bmc{display:inline-block;margin-top:10px;padding:8px 16px;background:#FFDD00;color:#000;border:1px solid #000;border-radius:8px;font-weight:600;text-decoration:none}
+.bmc:hover{filter:brightness(.95)}
 </style>
 </head>
 <body>
@@ -24,7 +27,10 @@
 <input id="search" type="search" placeholder="Search tools…" autofocus>
 <div class="filters" id="filters"></div>
 <div class="apps" id="apps"></div>
-<div class="footer"><span id="count"></span></div>
+<div class="footer">
+ <span id="count"></span><br>
+ <a class="bmc" href="https://www.buymeacoffee.com/jysng" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+</div>
 <script src="assets/apps.js"></script>
 <script>
 const cats=['All',...new Set(APPS.map(a=>a.category))];let cat='All';
@@ -38,6 +44,5 @@ function render(){const q=s.value.toLowerCase();
  document.getElementById('count').textContent=`Showing ${list.length} of ${APPS.length} tools`;}
 s.oninput=render;render();
 </script>
- <script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="jysng" data-color="#FFDD00" data-emoji=""  data-font="Cookie" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff" ></script>
 </body>
 </html>
