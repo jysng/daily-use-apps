@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jysng.github.io/daily-use-apps/sitemap.xml
